@@ -19,6 +19,7 @@ import { openSuitSelector } from "../suits";
 import { SuitUi } from "./SuitUi";
 import { SuitupHud } from "./SuitupHud";
 import { HeroHud } from "./HeroHud";
+import { Wayfinder } from "./Wayfinder";
 
 const btn = "btn btn-ghost min-h-11 gap-2 bg-black/50 px-3 backdrop-blur-md sm:px-4";
 
@@ -81,6 +82,7 @@ export function GameHud({ touch, onExit, teleport }: { touch: boolean; onExit: (
           </button>
         </nav>
       </div>
+      {suitUi === "none" && overlay === "none" && <Wayfinder teleport={teleport} touch={touch} />}
       {suitUi === "none" && <Reticle />}
       <Speedometer touch={touch} />
       {!touch && suitUi === "none" && <Prompts />}

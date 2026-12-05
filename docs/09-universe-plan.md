@@ -69,7 +69,13 @@ Every cinematic state:
 
 ## Milestones (each one is committed, pushed and deployed)
 
-Status: **1–9 done** (2026-12-05).
+Status: **1–10 done** (2026-12-05).
+- **Navigation** (milestone 10; `src/game/Wayfinding.tsx`, `hud/Wayfinder.tsx`):
+  - A "Go to" bar under the top bar: the seven portfolio places (keys 1–7).
+  - Picking a place lights its beacon, shows its name, distance and Travel (G), and puts a marker over it on screen, or an arrow at the screen edge when it's behind you.
+  - At the place: "You're here" with Open (E).
+  - Each place has a readable holo-panel (name, what's there, "press E"). It is drawn over buildings like an AR label, grows with distance and fades out beyond 150 m.
+  - Play-test: `scripts/universe-nav.mjs`.
 - **Suit cinematics** (milestones 5–9; `src/game/suitup/`):
   - `seq.ts`: one timeline per kind (iron-on 18.4 s, iron-off 5.4 s, nano-on 6.4 s, nano-off 3.6 s), with beats, cameras, sound cues, skip (Esc / button) and the hero swap.
   - `bay.ts` + `IronArmour.tsx`: the glass armour bay on the Stark Tower deck (five chambers; the Mark 85 in chamber 3, the rest vacant; "DEPLOYED" while worn). The pieces are cut at runtime from the Mark 85.

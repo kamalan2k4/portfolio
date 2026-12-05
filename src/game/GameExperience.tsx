@@ -16,6 +16,7 @@ import DimensionalFall from "@/experience/DimensionalFall";
 import { opening, startLanding } from "./landing";
 import { offerIdentity, openSuitSelector } from "./suits";
 import { seq } from "./suitup/seq";
+import { way } from "./Wayfinding";
 
 const QUALITY: Record<Capability["level"], GameQuality> = {
   high: { dpr: [1, 1.75], antialias: true, texScale: 1, bloom: true },
@@ -39,7 +40,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
 
   useEffect(() => {
     // Dev-only inspection hook for automated play tests.
-    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq };
+    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way };
     const [x, z] = cityPlacement("arrival").viewpoint;
     resetRuntime(x, z);
     const story = entry === "universe";

@@ -24,6 +24,7 @@ import { LandingFx } from "./LandingFx";
 import { HoloSuit } from "./HoloSuit";
 import { IronArmour } from "./suitup/IronArmour";
 import { NanoSuit } from "./suitup/NanoSuit";
+import { Wayfinding } from "./Wayfinding";
 
 export type GameQuality = { dpr: [number, number]; antialias: boolean; texScale: number; bloom: boolean };
 
@@ -100,6 +101,7 @@ export default function GameScene({ quality, reducedMotion, paused = false, onRe
         <Landmarks />
         <AviationLights />
         <CityDistricts />
+        <Wayfinding />
         <Traffic />
         <SkidMarks />
         <LandingFx />

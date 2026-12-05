@@ -15,7 +15,7 @@ import { rt } from "./state";
  */
 
 /** Written every frame for the HUD (Wayfinder): where the target is on screen. */
-export const way = { id: null as DistrictId | null, x: 0, y: 0, onScreen: false, dist: 0, angle: 0 };
+export const way = { id: null as DistrictId | null, x: 0, y: 0, onScreen: false, dist: 0, angle: 0, tx: 0, tz: 0 };
 
 const PLACES = destinations.filter((d) => d.id !== "arrival");
 
@@ -66,7 +66,7 @@ function PlacePanel({ id, name, description, accent }: { id: DistrictId; name: s
   const g = useRef<Group>(null);
   const kit = useMemo(() => {
     const map = panelTexture(name, description, accent);
-    return { map, mat: new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }) };
+    return { map, mat: new MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, opacity: 0 }) };
   }, [name, description, accent]);
   useDispose(kit.map, kit.mat);
   const [x, z] = cityPlacement(id).position;
@@ -74,16 +74,20 @@ function PlacePanel({ id, name, description, accent }: { id: DistrictId; name: s
     if (!g.current) return;
     const d = Math.hypot(rt.pos.x - x, rt.pos.z - z);
     // Readable from mid-range; out of the way up close and far off.
-    const a = Math.min(1, Math.max(0, (150 - d) / 40)) * Math.min(1, Math.max(0.35, (d - 6) / 18));
+    const a = Math.min(1, Math.max(0, (150 - d) / 40)) * Math.min(1, Math.max(0.75, (d - 6) / 18));
     g.current.visible = a > 0.01;
     if (!g.current.visible) return;
     const m = g.current.children[0] as unknown as { material: MeshBasicMaterial };
     m.material.opacity = a;
     g.current.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
+    // Grows with distance so it stays readable; drawn over buildings like an AR label.
+    g.current.scale.setScalar(Math.min(2.6, Math.max(1, d / 28)));
+    // Low enough to read from the place's viewpoint, higher from afar.
+    g.current.position.y = 6.5 + Math.min(d, 80) * 0.09;
   });
   return (
-    <group ref={g} position={[x, 9.5, z]}>
-      <mesh material={kit.mat} renderOrder={3}>
+    <group ref={g} position={[x, 13, z]}>
+      <mesh material={kit.mat} renderOrder={10}>
         <planeGeometry args={[8, 3]} />
       </mesh>
     </group>
@@ -99,6 +103,8 @@ export function Wayfinding() {
     if (!id) return;
     const [x, z] = cityPlacement(id).position;
     way.dist = Math.hypot(rt.pos.x - x, rt.pos.z - z);
+    way.tx = x;
+    way.tz = z;
     v.set(x, 6, z).project(camera);
     const behind = v.z > 1;
     way.onScreen = !behind && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.86;
