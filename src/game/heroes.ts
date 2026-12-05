@@ -56,7 +56,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     name: "Kamalan",
     tagline: "No powers. Just style, parkour and the fastest ride in the city.",
     accent: "#38bdf8",
-    model: "procedural:human",
+    model: "/models/kamalan.glb",
     profile: { ...MIXAMO_PROFILE, fingers: HUMAN_FINGERS },
     height: 1.78,
     powers: ["Signature moves: the 'this' hand, hair flick, shades adjust", "Parkour vaults and dodge rolls", "Swagger walk, hands in pockets", "Steals the show behind any wheel"],

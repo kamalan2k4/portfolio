@@ -1,0 +1,82 @@
+# Kamalan's Universe: plan and asset manifest
+
+The home page becomes the start of one continuous story:
+
+**gateway → dimensional fall → heroic landing in the city → explore as the human → suit up (Iron Man via Stark Tower, Spider-Man via nanotech) → explore suited.**
+
+The portfolio content lives in the city's landmarks. A recruiter can always jump straight to it.
+
+## Asset manifest (audited 2026-12-05)
+
+### Human: `public/models/kamalan.glb`
+
+- **Source**: the user's "Cool Man (rigged, free)", a Ready Player Me avatar.
+- **Size**: 1.1 MB, 15.3k triangles, 10 meshes (head, eyes, teeth, hair, glasses, body, top, bottom, footwear).
+- **Rig**: one skin of 67 joints with Mixamo names (no prefix), including full finger chains and the HeadTop_End bone.
+- **Animations**: none. Animated procedurally by the existing direction-based pose solver (`src/game/rig`), so no re-rigging was needed. Verified: idle, walk, run, gestures, riding.
+- **Scale and orientation**: metres, Y up, facing +Z (the rig convention).
+- **Accessories**: the reference styling (lanyard and ID card, kaapu, earphones) is attached procedurally to bones; the model itself is unchanged.
+
+### Iron Man: `public/dev-assets/heroes/ironman.glb` (Mark 85, gitignored)
+
+- **Structure**: 10 skinned meshes split by **material** (silver, red, gold, arc reactor, lights, glass), not by armour component. All share a 66-joint Mixamo skeleton.
+- **No animations.**
+- **Separation workflow** (`src/game/armour/separate.ts`):
+  - Every triangle is assigned to the bone with the largest skin weight over its three vertices.
+  - Bones map to components: helmet, chest, back, waist, shoulders, upper arms, forearms, gauntlets, thighs, shins, boots.
+  - Chest and back are split by facing.
+  - Each component becomes its own rigid mesh, baked in the rest pose.
+- **Assembly**: pieces fly to the human's matching bones (bone-relative targets) and lock on in sequence. After the helmet closes, the skinned suit takes over in the same pose.
+- **Limitation**: there are no separate inner mechanisms (hinges, opening panels), because the mesh has none. Open and close motions are approximated by splitting and rotating the pieces.
+
+### Spider-Man: `public/dev-assets/heroes/spiderman.glb` (gitignored)
+
+- A cloth suit, so no flying parts. The **nanotech suit-up** uses a shader mask:
+  - The suit spreads over the body from the chest emblem with a glowing front edge.
+  - Both rigs share the same pose, so the suit replaces the human exactly where it has spread.
+
+### References
+
+- **Fall reference** (image 8): a golden, cyan and violet vortex with speed streaks, floating islands with temples and waterfalls, and a light at the centre. The user also asked for a colourful fall.
+- **Stark Tower** (image 4): already in the city (Stage 3).
+
+### Audio
+
+All sound is synthesised in WebAudio, music included (pads, pulses, risers, impacts), so nothing needs licensing.
+
+## Experience state machine (`src/experience/state.ts`)
+
+```
+LOADING → GATEWAY_IDLE → GATEWAY_ACTIVATION → DIMENSIONAL_TRAVEL → HEROIC_LANDING → HUMAN_EXPLORATION
+HUMAN_EXPLORATION ⇄ ARMOUR_SELECTION
+  Iron Man: → TOWER_APPROACH → ARMOUR_ACTIVATION → ARMOUR_DEPLOYMENT → ARMOUR_FLIGHT → ARMOUR_ASSEMBLY → SYSTEM_INITIALISATION → SUITED_EXPLORATION
+  Spider-Man: → NANO_SUITUP → SYSTEM_INITIALISATION → SUITED_EXPLORATION
+SUITED_EXPLORATION → ARMOUR_REMOVAL → HUMAN_EXPLORATION
+```
+
+Every cinematic state:
+- has a skip that jumps to its correct end state;
+- owns its camera;
+- blocks gameplay input.
+
+## Navigation (kept simple)
+
+- A **"Go to" bar** is always visible: the six portfolio places as large buttons.
+- Picking a place shows a **guide beacon and an on-screen arrow** with its distance. The player can walk there, or press **Travel** to arrive instantly.
+- **E** opens the place's content.
+- **Quick access** (resume, projects, contact) is available at all times, from the gateway onwards.
+
+## Milestones (each one is committed, pushed and deployed)
+
+1. Cosmic gateway replaces the home page (text sequence, energy-gate button, skip, sound and reduced-motion toggles, quick access).
+2. Dimensional fall: colourful vortex, floating islands, human falling pose, seven-shot camera timeline, synced score.
+3. Portal exit, high fall, slow-motion three-point landing with shockwave, "WELCOME TO MY WORLD", control handed over.
+4. Human exploration with the identity choice (Explore as Human or Suit Up) and the holographic suit selector (T).
+5. Stark Tower armour facility: glass hall and transparent chambers (the Mark 85 bay is lit; empty bays are labelled vacant).
+6. Activation: drone camera flight to the tower, then the chamber activates and the armour separates into its components.
+7. Components fly to the human's live position along safe high corridors.
+8. 360° assembly around the human (boots → legs → waist → torso → arms → helmet), HUD diagnostics, "WELCOME BACK, KAMALAN".
+9. Spider-Man nanotech suit-up; suit removal (Iron Man pieces fly home, nano retracts); character-specific HUD.
+10. Portfolio places with readable holo-panels, and the "Go to" navigation.
+11. Resume page rebuilt lean; quality presets, reduced motion, mobile, no-WebGL fallback.
+12. Blog site (kamalan2k4/my-blogs) UI upgrade; end-to-end tests; deploy.

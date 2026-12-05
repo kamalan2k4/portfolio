@@ -459,7 +459,7 @@ export function buildHuman(outfit: Outfit = "teal"): HumanBuild {
 export const HUMAN_FINGERS = (["left", "right"] as const).reduce(
   (acc, side) => {
     const S = side === "left" ? "Left" : "Right";
-    const chain = (f: string) => [1, 2, 3].map((i) => `${PREFIX}${S}Hand${f}${i}`);
+    const chain = (f: string) => [1, 2, 3].map((i) => `${S}Hand${f}${i}`);
     acc[side] = { thumb: chain("Thumb"), index: chain("Index"), middle: chain("Middle"), ring: chain("Ring"), pinky: chain("Pinky") };
     return acc;
   },
