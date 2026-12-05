@@ -77,7 +77,7 @@ Status: **1–11 done** (2026-12-05).
   - `/recruiter` shows three featured projects (linking to all of them), three bullets per role, and skills as one line per group (4,669 → 3,228 px).
   - Game settings live in the controls sheet (`?`): Quality (Auto/High/Balanced/Low) and Motion (System/Full/Reduced). They are saved on the device (`kcs-quality`, `kcs-motion`), honoured by `detectCapability`, and DPR and bloom change live.
   - No WebGL: the gateway still runs (2D canvas), and ENTER or `/#explore` shows the text fallback with recruiter mode at once.
-  - Mobile: the speedometer moved to the bottom, and the human's touch buttons are Jump / Move / Roll.
+  - Mobile: the speedometer sits above the joystick, and the human's touch buttons are Jump / Move / Roll.
   - Play-test: `scripts/universe-fallbacks.mjs`.
 - **Navigation** (milestone 10; `src/game/Wayfinding.tsx`):
   - Each place has a readable holo-panel (name, what's there, "press E"). It is drawn over buildings like an AR label, grows with distance and fades out beyond 150 m.

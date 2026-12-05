@@ -143,7 +143,7 @@ function Speedometer({ touch }: { touch: boolean }) {
   }, []);
   const label = mode === "fly" ? "Flight" : mode === "drive" ? "Driving" : mode === "swing" ? "Swinging" : mode === "wall" ? "Wall-crawl" : "";
   return (
-    <div aria-hidden className={`pointer-events-none absolute rounded-xl bg-black/45 px-3 py-1.5 backdrop-blur-md ${touch ? "bottom-5 left-1/2 -translate-x-1/2 text-center" : "right-6 bottom-6 text-right"}`}>
+    <div aria-hidden className={`pointer-events-none absolute rounded-xl bg-black/45 px-3 py-1.5 backdrop-blur-md ${touch ? "bottom-[calc(11.25rem+env(safe-area-inset-bottom))] left-4 text-left sm:left-8 sm:bottom-[calc(12rem+env(safe-area-inset-bottom))]" : "right-6 bottom-6 text-right"}`}>
       <span ref={ref} className="font-display text-2xl font-bold tabular-nums">0</span>
       <span className="ml-1 text-xs text-stone/70">km/h</span>
       {label && <p className="text-[11px] tracking-widest text-aqua uppercase">{label}</p>}
