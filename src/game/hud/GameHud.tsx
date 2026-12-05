@@ -14,6 +14,7 @@ import { rt, useGame } from "../state";
 import { TouchControls } from "./TouchControls";
 import { SoundToggle } from "@/components/sound/SoundToggle";
 import { sfx } from "@/lib/sound";
+import { finishLanding } from "../landing";
 
 const btn = "btn btn-ghost min-h-11 gap-2 bg-black/50 px-3 backdrop-blur-md sm:px-4";
 
@@ -30,9 +31,18 @@ export function GameHud({ touch, onExit, onSwitchHero, teleport }: { touch: bool
     else sfx.open();
     lastOverlay.current = overlay;
   }, [overlay]);
+  if (phase === "landing")
+    return (
+      <>
+        <Welcome />
+        <Letterbox on />
+        <SkipButton label="Skip landing" onSkip={finishLanding} />
+      </>
+    );
   if (phase !== "play") return phase === "intro" ? <Intro name={hero.name} accent={hero.accent} tagline={hero.tagline} /> : null;
   return (
     <>
+      <Welcome />
       <SpeedLines />
       <SlowMo />
       <Cinematic />
@@ -163,8 +173,50 @@ function SpeedLines() {
 }
 
 /** Letterbox bars during a slow-motion orbit (gameplay cinematics). */
+/** The arrival title, word by word. */
+function Welcome() {
+  const welcome = useGame((s) => s.welcome);
+  if (welcome === 0) return null;
+  return (
+    <div role="status" className="pointer-events-none absolute inset-x-0 top-[13vh] bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.55),transparent_70%)] py-8 text-center">
+      <p className="uv-title font-display text-4xl font-bold tracking-[0.16em] text-white sm:text-6xl">
+        {"WELCOME TO MY WORLD".split(" ").map((w, i) => (
+          <span key={w} className="uv-word mx-[0.22em]" style={{ animationDelay: `${i * 0.14}s` }}>
+            {w}
+          </span>
+        ))}
+      </p>
+      {welcome === 2 && <p className="uv-reveal mt-4 font-mono text-sm font-bold tracking-[0.42em] text-white/90 uppercase [text-shadow:0_0_14px_rgba(34,211,238,0.9),0_0_4px_rgba(0,0,0,0.9)] sm:text-base">Explore it your way</p>}
+    </div>
+  );
+}
+
+/** Skips a cinematic: the button, Escape, Enter or Space. */
+export function SkipButton({ label, onSkip }: { label: string; onSkip: () => void }) {
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code === "Escape" || e.code === "Enter" || e.code === "Space") {
+        e.preventDefault();
+        onSkip();
+      }
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, [onSkip]);
+  return (
+    <button type="button" onClick={onSkip} className="pointer-events-auto absolute right-5 bottom-[calc(11vh+1rem)] z-10 rounded-full border border-white/25 bg-black/50 px-4 py-2 font-mono text-xs tracking-[0.3em] text-white/80 uppercase backdrop-blur-md transition hover:border-white/60 hover:text-white">
+      {label} <span aria-hidden>▸▸</span>
+      <span className="ml-2 hidden text-white/40 sm:inline">Esc</span>
+    </button>
+  );
+}
+
 function Cinematic() {
   const on = useGame((s) => s.cinematic);
+  return <Letterbox on={on} />;
+}
+
+function Letterbox({ on }: { on: boolean }) {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
       <div className={`absolute inset-x-0 top-0 h-[11vh] bg-black transition-transform duration-500 ease-out ${on ? "translate-y-0" : "-translate-y-full"}`} />

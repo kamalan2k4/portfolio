@@ -14,6 +14,7 @@ import { sfx, slowmoAudio, stopMix, updateMix } from "./audio";
 import { rt, useGame } from "./state";
 import { cars, heading, hitCars, hitCarsAlong, isBike, nearestCar, park, stepCars } from "./vehicles";
 import { destinations } from "@/content/destinations";
+import { landingCamera, stepLanding } from "./landing";
 
 const UP = new Vector3(0, 1, 0);
 const v1 = new Vector3();
@@ -428,9 +429,12 @@ export function HeroController() {
         if (!useGame.getState().slowmo) slowmoAudio(false);
       }
     }
+    const arriving = game.phase === "landing";
     const goalScale = rt.cine.t < 1 ? 0.18 : game.slowmo ? 0.28 : 1;
     rt.timeScale += (goalScale - rt.timeScale) * Math.min(1, rawDt * 8);
-    const dt = Math.min(rawDt, 0.05) * rt.timeScale;
+    // The arrival drives the hero and the clock itself.
+    const dt = arriving ? stepLanding(rawDt) : Math.min(rawDt, 0.05) * rt.timeScale;
+    if (arriving) rt.timeScale = dt / Math.max(1e-4, Math.min(rawDt, 0.05));
     rt.clock += dt;
     const hero = game.hero;
 
@@ -602,7 +606,7 @@ const camState = { pos: new Vector3(0, 6, 30), fov: 62, roll: 0, orbit: 0 };
 
 function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero: HeroId) {
   const speed = rt.vel.length();
-  if (phase !== "play") {
+  if (phase !== "play" && phase !== "landing") {
     // Showcase / intro: slow orbit around the hero, low and heroic.
     camState.orbit += dt * (phase === "intro" ? 0.55 : 0.25);
     const r = phase === "intro" ? 4.2 + camState.orbit * 0.25 : 4.6;
@@ -616,6 +620,21 @@ function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero
     return;
   }
   camState.orbit = 0;
+  if (phase === "landing") {
+    const { fov, rate } = landingCamera(camPos, target);
+    camState.pos.lerp(camPos, 1 - Math.exp(-dt * rate));
+    camera.position.copy(camState.pos);
+    if (rt.shake > 0) {
+      const s = rt.shake * 0.3;
+      camera.position.x += (Math.random() - 0.5) * s;
+      camera.position.y += (Math.random() - 0.5) * s;
+      rt.shake = Math.max(0, rt.shake - dt * 1.5);
+    }
+    camera.lookAt(target);
+    camera.fov += (fov - camera.fov) * Math.min(1, dt * 6);
+    camera.updateProjectionMatrix();
+    return;
+  }
   if (rt.cine.t < 1) {
     // 360° slow-motion sweep around the hero, low and close, easing in and out.
     const e = rt.cine.t < 0.5 ? 2 * rt.cine.t * rt.cine.t : 1 - (-2 * rt.cine.t + 2) ** 2 / 2;

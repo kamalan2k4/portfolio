@@ -1,6 +1,7 @@
 // Dev-only: plays hero mode end to end and captures screenshots.
 // Usage: node scripts/game-flow.mjs <baseUrl> <outDir> [mobile]
 import { chromium } from "@playwright/test";
+import { enterToSelect } from "./lib/enter.mjs";
 const [base, out, mobileArg] = process.argv.slice(2);
 const mobile = mobileArg === "mobile";
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
@@ -14,7 +15,7 @@ const shot = async (n) => {
   console.log("shot", n);
 };
 await page.goto(base + "/", { waitUntil: "networkidle" });
-await page.getByRole("button", { name: /Enter the city/ }).click();
+await enterToSelect(page);
 await page.waitForFunction(() => performance.getEntriesByName("game:ready").length > 0, null, { timeout: 180000 });
 console.log("ready:", JSON.stringify(await page.evaluate(() => performance.getEntriesByName("game:ready")[0].detail)));
 for (const name of ["Spider-Man", "Iron Man"]) {

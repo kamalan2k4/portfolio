@@ -12,6 +12,8 @@ import { GameHud } from "./hud/GameHud";
 import { pad, resetPad } from "./input";
 import { resetRuntime, rt, useGame } from "./state";
 import { cars } from "./vehicles";
+import DimensionalFall from "@/experience/DimensionalFall";
+import { opening, startLanding } from "./landing";
 
 const QUALITY: Record<Capability["level"], GameQuality> = {
   high: { dpr: [1, 1.75], antialias: true, texScale: 1, bloom: true },
@@ -19,9 +21,14 @@ const QUALITY: Record<Capability["level"], GameQuality> = {
   low: { dpr: [0.7, 1], antialias: false, texScale: 0.5, bloom: false },
 };
 
-/** Hero mode: an explorable city game over the same portfolio content. Development builds only. */
-export default function GameExperience({ capability, onExit }: { capability: Capability; onExit: () => void }) {
+/**
+ * The playable city. `entry`:
+ * - "universe": the story opening (dimensional fall, then the landing as the human);
+ * - "select": straight to the hero select.
+ */
+export default function GameExperience({ capability, onExit, entry = "universe" }: { capability: Capability; onExit: () => void; entry?: "universe" | "select" }) {
   const [ready, setReady] = useState(false);
+  const [fallDone, setFallDone] = useState(false);
   const [generation, setGeneration] = useState(0);
   const [contextLost, setContextLost] = useState(false);
   const phase = useGame((s) => s.phase);
@@ -30,10 +37,19 @@ export default function GameExperience({ capability, onExit }: { capability: Cap
 
   useEffect(() => {
     // Dev-only inspection hook for automated play tests.
-    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad };
+    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame };
     const [x, z] = cityPlacement("arrival").viewpoint;
     resetRuntime(x, z);
-    useGame.setState({ phase: "select", slowmo: false, mode: "ground", nearby: null, nearCar: false });
+    const story = entry === "universe";
+    useGame.setState({
+      phase: story ? (capability.reducedMotion ? "play" : "fall") : "select",
+      hero: story ? "human" : useGame.getState().hero,
+      welcome: story && capability.reducedMotion ? 2 : 0,
+      slowmo: false,
+      mode: "ground",
+      nearby: null,
+      nearCar: false,
+    });
     useWorld.setState({ ...useWorld.getInitialState(), quality: capability.level, reducedMotion: capability.reducedMotion });
     const prev = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
@@ -45,7 +61,15 @@ export default function GameExperience({ capability, onExit }: { capability: Cap
       if (document.pointerLockElement) document.exitPointerLock();
       useWorld.setState(useWorld.getInitialState());
     };
-  }, [capability]);
+  }, [capability, entry]);
+
+  // The fall ends (or is skipped) → once the city is ready, the arrival begins.
+  useEffect(() => {
+    if (fallDone && ready && useGame.getState().phase === "fall") {
+      startLanding();
+      useGame.getState().setPhase("landing");
+    }
+  }, [fallDone, ready]);
 
   /** Puts the hero on a district's plaza, facing its landmark. */
   const teleport = useCallback((id: DistrictId) => {
@@ -122,16 +146,18 @@ export default function GameExperience({ capability, onExit }: { capability: Cap
         key={generation}
         quality={QUALITY[capability.level]}
         reducedMotion={capability.reducedMotion}
+        paused={phase === "fall" && ready}
         onReady={() => setReady(true)}
         onContextLost={() => setContextLost(true)}
       />
       {phase === "select" && <CharacterSelect ready={ready} touch={touch} onPlay={play} onExit={onExit} />}
       <GameHud touch={touch} onExit={onExit} onSwitchHero={() => useGame.getState().setPhase("select")} teleport={teleport} />
+      {phase === "fall" && !fallDone && <DimensionalFall dpr={QUALITY[capability.level].dpr} onDone={() => setFallDone(true)} />}
       {!ready && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black" role="status">
           <div className="text-center">
             <span className="mx-auto mb-4 block h-10 w-10 animate-spin rounded-full border-2 border-white/20 border-t-aqua motion-reduce:animate-none" />
-            <p className="font-display text-lg">Lighting up the city…</p>
+            <p className="font-display text-lg">{fallDone ? "Arriving…" : "Lighting up the city…"}</p>
           </div>
         </div>
       )}

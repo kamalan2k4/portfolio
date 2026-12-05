@@ -3,7 +3,8 @@ import { create } from "zustand";
 import type { DistrictId } from "@/content/types";
 import type { HeroId } from "./heroes";
 
-export type Phase = "select" | "intro" | "play";
+/** "fall" = the dimensional travel cinematic (its own canvas); "landing" = the arrival over the city. */
+export type Phase = "select" | "intro" | "fall" | "landing" | "play";
 export type Mode = "ground" | "air" | "swing" | "zip" | "wall" | "fly" | "drive";
 
 type GameState = {
@@ -19,6 +20,8 @@ type GameState = {
   nearCar: boolean;
   /** Kind of the vehicle nearby (or being driven), for prompts. */
   vehicle: "car" | "bike" | null;
+  /** Arrival banner: 0 hidden, 1 "WELCOME TO MY WORLD", 2 with "Explore it your way". */
+  welcome: 0 | 1 | 2;
   setHero: (h: HeroId) => void;
   setPhase: (p: Phase) => void;
   toggleSlowmo: () => void;
@@ -35,6 +38,7 @@ export const useGame = create<GameState>()((set) => ({
   nearby: null,
   nearCar: false,
   vehicle: null,
+  welcome: 0,
   setHero: (hero) => set({ hero }),
   setPhase: (phase) => set({ phase }),
   toggleSlowmo: () => set((s) => ({ slowmo: !s.slowmo })),

@@ -5,8 +5,8 @@
  * the first click/keypress. The on/off choice is remembered.
  */
 
-type Bus = "ui" | "ambience" | "heroes" | "vehicles" | "impacts";
-const BUS_LEVEL: Record<Bus, number> = { ui: 0.16, ambience: 0.22, heroes: 0.42, vehicles: 0.36, impacts: 0.55 };
+export type Bus = "ui" | "ambience" | "heroes" | "vehicles" | "impacts" | "music";
+const BUS_LEVEL: Record<Bus, number> = { ui: 0.16, ambience: 0.22, heroes: 0.42, vehicles: 0.36, impacts: 0.55, music: 0.3 };
 const STORE_KEY = "kcs-sound";
 
 type Engine = {
@@ -66,6 +66,12 @@ export function unlockSound() {
 }
 
 export const soundEnabled = () => enabled;
+
+/** Raw access for the synthesised score (src/lib/music.ts): null while muted or locked. */
+export function audioOut(bus: Bus = "music"): { ctx: AudioContext; out: GainNode; noise: AudioBuffer } | null {
+  const e = ready();
+  return e ? { ctx: e.ctx, out: e.buses[bus], noise: e.noise } : null;
+}
 
 export function setSoundEnabled(on: boolean) {
   enabled = on;

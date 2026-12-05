@@ -1,5 +1,6 @@
 // Dev-only: fast travel, district panel, NOVA travel, and driving in hero mode.
 import { chromium } from "@playwright/test";
+import { enterToSelect } from "./lib/enter.mjs";
 const [base, out] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 } })).newPage();
@@ -7,7 +8,7 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const rt = () => page.evaluate(() => { const r = window.__hero.rt; return { mode: r.mode, x: +r.pos.x.toFixed(1), z: +r.pos.z.toFixed(1), speed: +r.speed.toFixed(1) }; });
 await page.goto(base + "/", { waitUntil: "networkidle" });
-await page.getByRole("button", { name: /Enter the city/ }).click();
+await enterToSelect(page);
 await page.waitForFunction(() => performance.getEntriesByName("game:ready").length > 0, null, { timeout: 180000 });
 await page.getByRole("button", { name: /^Play as/ }).click();
 await page.waitForTimeout(3300);

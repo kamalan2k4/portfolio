@@ -68,6 +68,13 @@ Every cinematic state:
 
 ## Milestones (each one is committed, pushed and deployed)
 
+Status: **1–3 done** (2026-12-05).
+- **Gateway** (`src/components/universe`): 2D canvas cosmos, text sequence, energy gate, skip, motion and sound toggles, quick access.
+- **Fall** (`src/experience/DimensionalFall.tsx`): 10.6 s, seven shots, procedural vortex, islands, temples and waterfalls. The city grid inside the exit light is shaded; the islands are code-built, not sculpted assets.
+- **Arrival** (`src/game/landing.ts`, `LandingFx.tsx`): portal, slow-motion drop, three-point landing, shockwave, cracks, welcome banner.
+- **Score** (`src/lib/music.ts`): synthesised.
+- **Play-test scripts**: `scripts/universe.mjs` (the whole opening) and `scripts/universe-landing.mjs`.
+
 1. Cosmic gateway replaces the home page (text sequence, energy-gate button, skip, sound and reduced-motion toggles, quick access).
 2. Dimensional fall: colourful vortex, floating islands, human falling pose, seven-shot camera timeline, synced score.
 3. Portal exit, high fall, slow-motion three-point landing with shockwave, "WELCOME TO MY WORLD", control handed over.

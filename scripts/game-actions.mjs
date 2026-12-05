@@ -1,6 +1,7 @@
 // Dev-only: plays each hero's abilities with real key input and samples the runtime state.
 // Usage: node scripts/game-actions.mjs <baseUrl> <outDir>
 import { chromium } from "@playwright/test";
+import { enterToSelect } from "./lib/enter.mjs";
 const [base, out] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 } })).newPage();
@@ -13,7 +14,7 @@ const shot = (n) => page.screenshot({ path: `${out}/act_${n}.png` });
 const hold = async (keys, ms) => { for (const k of keys) await page.keyboard.down(k); await page.waitForTimeout(ms); for (const k of keys) await page.keyboard.up(k); };
 
 await page.goto(base + "/", { waitUntil: "networkidle" });
-await page.getByRole("button", { name: /Enter the city/ }).click();
+await enterToSelect(page);
 await page.waitForFunction(() => performance.getEntriesByName("game:ready").length > 0, null, { timeout: 180000 });
 
 async function start(name) {

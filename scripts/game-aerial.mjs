@@ -1,11 +1,12 @@
 // Aerial establishing shots of the city (dev inspection).
 // Usage: node scripts/game-aerial.mjs <baseUrl> <outDir> [city|landmarks]
 import { chromium } from "@playwright/test";
+import { enterToSelect } from "./lib/enter.mjs";
 const [base, out, set = "city"] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 await page.goto(base + "/", { waitUntil: "networkidle" });
-await page.getByRole("button", { name: /Enter the city/ }).click();
+await enterToSelect(page);
 await page.waitForFunction(() => performance.getEntriesByName("game:ready").length > 0, null, { timeout: 180000 });
 await page.getByRole("radio", { name: /Iron Man/ }).click();
 await page.waitForTimeout(2500);

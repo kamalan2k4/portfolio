@@ -1,5 +1,6 @@
 // Dev-only: hero mode on a portrait phone and a tablet; screenshots of select and play.
 import { chromium } from "@playwright/test";
+import { enterToSelect } from "./lib/enter.mjs";
 const [base, out] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { width: 1024, height: 768 }]]) {
@@ -7,7 +8,7 @@ for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { w
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(base + "/", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /Enter the city/ }).click();
+  await enterToSelect(page);
   await page.waitForFunction(() => performance.getEntriesByName("game:ready").length > 0, null, { timeout: 180000 });
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${out}/${name}_select.png` });

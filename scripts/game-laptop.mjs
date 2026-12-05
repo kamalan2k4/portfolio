@@ -1,6 +1,7 @@
 // Character select and HUD at common laptop sizes, plus input-isolation checks.
 // Usage: node scripts/game-laptop.mjs <baseUrl> <outDir>
 import { chromium } from "@playwright/test";
+import { enterToSelect } from "./lib/enter.mjs";
 const [base, out] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 for (const [w, h] of [[1366, 768], [1280, 720], [1536, 864]]) {
@@ -8,7 +9,7 @@ for (const [w, h] of [[1366, 768], [1280, 720], [1536, 864]]) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(base + "/", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /Enter the city/ }).click();
+  await enterToSelect(page);
   await page.waitForFunction(() => performance.getEntriesByName("game:ready").length > 0, null, { timeout: 180000 });
   await page.waitForTimeout(2000);
   // Does the select panel fit without its content being cut off?

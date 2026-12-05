@@ -205,3 +205,71 @@ body {
 @page {
   margin: 12mm;
 }
+
+/* ---------------------------------------------------------------- Kamalan's Universe */
+@keyframes uv-reveal {
+  from { opacity: 0; filter: blur(14px); letter-spacing: 0.9em; }
+  to { opacity: 1; filter: blur(0); }
+}
+@keyframes uv-word {
+  from { opacity: 0; transform: translateY(0.4em) scale(1.25); filter: blur(10px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes uv-line-in {
+  from { opacity: 0; transform: translateY(12px); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes uv-line-out {
+  to { opacity: 0; transform: translateY(-10px); filter: blur(10px); }
+}
+@keyframes uv-spin { to { transform: rotate(1turn); } }
+@keyframes uv-shimmer { to { background-position: 200% 50%; } }
+@keyframes uv-breathe {
+  0%, 100% { box-shadow: 0 0 24px 2px rgba(139, 92, 246, 0.45), 0 0 60px 10px rgba(34, 211, 238, 0.18), inset 0 0 18px rgba(255, 255, 255, 0.08); }
+  50% { box-shadow: 0 0 36px 6px rgba(236, 72, 153, 0.55), 0 0 90px 18px rgba(251, 191, 36, 0.22), inset 0 0 26px rgba(255, 255, 255, 0.14); }
+}
+@keyframes uv-implode {
+  40% { transform: scale(1.12); filter: brightness(2); }
+  to { transform: scale(0); opacity: 0; filter: brightness(4); }
+}
+@keyframes uv-shock {
+  from { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+  to { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+.uv-reveal { animation: uv-reveal 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.uv-word { display: inline-block; animation: uv-word 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.uv-line-in { animation: uv-line-in 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.uv-line-out { animation: uv-line-out 0.6s ease-in both; }
+.uv-title { text-shadow: 0 0 30px rgba(139, 92, 246, 0.7), 0 0 80px rgba(34, 211, 238, 0.35); }
+.uv-gradient-text {
+  background: linear-gradient(90deg, #fbbf24, #f472b6, #a78bfa, #22d3ee, #fbbf24);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: uv-shimmer 6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .uv-reveal, .uv-word, .uv-line-in, .uv-line-out, .uv-gradient-text { animation: none; }
+}
+.uv-gate { animation: uv-breathe 3.2s ease-in-out infinite; transition: transform 0.25s ease; }
+.uv-gate:hover, .uv-gate:focus-visible { transform: scale(1.05); }
+@property --uv-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes uv-angle { to { --uv-angle: 360deg; } }
+.uv-gate-ring {
+  background: conic-gradient(from var(--uv-angle), #fbbf24, #f472b6, #a78bfa, #22d3ee, #fbbf24);
+  animation: uv-angle 4s linear infinite;
+}
+.uv-gate:hover .uv-gate-ring { animation-duration: 1.4s; }
+.uv-implode-run { animation: uv-implode 1.2s cubic-bezier(0.6, 0, 0.8, 0.4) forwards; }
+.uv-shock {
+  background: radial-gradient(circle, transparent 55%, rgba(167, 139, 250, 0.55) 64%, rgba(34, 211, 238, 0.35) 68%, transparent 72%);
+  animation: uv-shock 1.3s cubic-bezier(0.2, 0.7, 0.3, 1) 0.45s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .uv-gate, .uv-gate-ring { animation: none; }
+}

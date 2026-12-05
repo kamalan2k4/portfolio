@@ -1,12 +1,13 @@
 // Close-ups of the procedural human hero: select screen, idle, and each signature move.
 // Usage: node scripts/game-human.mjs <baseUrl> <outDir>
 import { chromium } from "@playwright/test";
+import { enterToSelect } from "./lib/enter.mjs";
 const [base, out] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 page.on("pageerror", (e) => console.log("pageerror", e.message));
 await page.goto(base + "/", { waitUntil: "networkidle" });
-await page.getByRole("button", { name: /Enter the city/ }).click();
+await enterToSelect(page);
 await page.waitForFunction(() => performance.getEntriesByName("game:ready").length > 0, null, { timeout: 180000 });
 await page.getByRole("radio", { name: /Kamalan/ }).click();
 await page.waitForTimeout(2500);

@@ -4,10 +4,10 @@ import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useS
 import { createPortal } from "react-dom";
 import type { Capability } from "@/world/quality";
 
-const load = () => import("@/game/GameExperience");
-const GameExperience = lazy(load);
+export const loadGame = () => import("@/game/GameExperience");
+const GameExperience = lazy(loadGame);
 
-type Mode = { state: "idle" } | { state: "open"; capability: Capability } | { state: "unsupported" } | { state: "failed" };
+export type LaunchMode = { state: "idle" } | { state: "open"; capability: Capability } | { state: "unsupported" } | { state: "failed" };
 
 class GameBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -35,9 +35,12 @@ function usePageInert(active: boolean) {
   }, [active]);
 }
 
-/** Hero call-to-action: loads the playable city on demand. The page is fully usable without it. */
-export function WorldLauncher() {
-  const [mode, setMode] = useState<Mode>({ state: "idle" });
+/**
+ * Opens the playable city on demand (#explore in the URL, so Back closes it).
+ * `forceReducedMotion` lets the site's own motion toggle override the OS setting.
+ */
+export function useGameLauncher({ forceReducedMotion = false }: { forceReducedMotion?: boolean } = {}) {
+  const [mode, setMode] = useState<LaunchMode>({ state: "idle" });
 
   const enter = useCallback(async () => {
     performance.mark("world:request");
@@ -45,11 +48,13 @@ export function WorldLauncher() {
     const capability = detectCapability();
     if (!capability.webgl) {
       setMode({ state: "unsupported" });
-      return;
+      return false;
     }
+    if (forceReducedMotion) capability.reducedMotion = true;
     setMode({ state: "open", capability });
     if (location.hash !== "#explore") history.pushState({ world: true }, "", "#explore");
-  }, []);
+    return true;
+  }, [forceReducedMotion]);
 
   const exit = useCallback(() => {
     setMode({ state: "idle" });
@@ -61,48 +66,44 @@ export function WorldLauncher() {
       if (location.hash !== "#explore") setMode((m) => (m.state === "open" ? { state: "idle" } : m));
     };
     window.addEventListener("popstate", onPop);
-    // Deep link: /#explore opens the city directly. `enter` only sets state after an await.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (location.hash === "#explore") void enter();
     return () => window.removeEventListener("popstate", onPop);
-  }, [enter]);
+  }, []);
 
   usePageInert(mode.state === "open");
-  const prefetch = () => void load();
+  return { mode, enter, exit, fail: useCallback(() => setMode({ state: "failed" }), []) };
+}
 
+/** The game, portalled over the page while open. */
+export function GamePortal({ mode, exit, fail, entry = "universe" }: { mode: LaunchMode; exit: () => void; fail: () => void; entry?: "universe" | "select" }) {
+  if (mode.state !== "open") return null;
+  return createPortal(
+    <div data-game-root>
+      <GameBoundary onError={fail}>
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 grid place-items-center bg-black" role="status">
+              <p className="font-display text-lg">Opening the universe…</p>
+            </div>
+          }
+        >
+          <GameExperience capability={mode.capability} onExit={exit} entry={entry} />
+        </Suspense>
+      </GameBoundary>
+    </div>,
+    document.body,
+  );
+}
+
+/** Shown when the 3D world can't run: everything is still available as pages. */
+export function LaunchFallback({ mode }: { mode: LaunchMode }) {
+  if (mode.state !== "unsupported" && mode.state !== "failed") return null;
   return (
-    <>
-      <button type="button" className="btn btn-primary" onClick={enter} onPointerEnter={prefetch} onFocus={prefetch}>
-        Enter the city
-      </button>
-
-      {(mode.state === "unsupported" || mode.state === "failed") && (
-        <p role="alert" className="w-full text-sm text-amber">
-          {mode.state === "unsupported" ? "Your browser or device can't run the 3D city (WebGL 2 is unavailable)." : "The 3D city couldn't start on this device."}{" "}
-          <a className="link" href="/recruiter">
-            Open recruiter mode
-          </a>{" "}
-          for everything in text.
-        </p>
-      )}
-
-      {mode.state === "open" &&
-        createPortal(
-          <div data-game-root>
-            <GameBoundary onError={() => setMode({ state: "failed" })}>
-              <Suspense
-                fallback={
-                  <div className="fixed inset-0 z-50 grid place-items-center bg-black" role="status">
-                    <p className="font-display text-lg">Loading the city…</p>
-                  </div>
-                }
-              >
-                <GameExperience capability={mode.capability} onExit={exit} />
-              </Suspense>
-            </GameBoundary>
-          </div>,
-          document.body,
-        )}
-    </>
+    <p role="alert" className="w-full text-sm text-amber">
+      {mode.state === "unsupported" ? "Your browser or device can't run the 3D world (WebGL 2 is unavailable)." : "The 3D world couldn't start on this device."}{" "}
+      <a className="link" href="/recruiter">
+        Open recruiter mode
+      </a>{" "}
+      for everything in text.
+    </p>
   );
 }

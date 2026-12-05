@@ -12,6 +12,8 @@ import { humanLayer, ROLL_KIND } from "./human/humanPoses";
 import { rideTargets } from "./rig/ridePose";
 import { cars, isBike } from "./vehicles";
 import { pad } from "./input";
+import { opening } from "./landing";
+import { dropPose, LAND3_DROP, land3Pose } from "./human/scriptedPoses";
 
 const damp = (c: number, t: number, rate: number, dt: number) => c + (t - c) * (1 - Math.exp(-rate * dt));
 
@@ -40,7 +42,7 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
   const tilt = useRef<Group>(null);
   const pose = useRef<BodyTargets | null>(null);
   const gait = useRef(0);
-  const flight = useRef({ pitch: 0, roll: 0, lastYaw: rt.yaw });
+  const flight = useRef({ pitch: 0, roll: 0, lastYaw: rt.yaw, sink: 0 });
 
   useFrame(({ clock }, rawDt) => {
     if (!model || !root.current || !pivot.current || !tilt.current) return;
@@ -55,6 +57,10 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     pivot.current.position.z = riding ? -0.22 : 0;
     // A ground roll tucks low; a vault lifts the knees over.
     if (hero.id === "human" && rt.stunt.t < 1 && rt.mode === "ground") pivot.current.position.y -= 0.5 * Math.sin(Math.PI * rt.stunt.t);
+    // The arrival's three-point landing sinks the pelvis; it rises smoothly as he stands.
+    const sink = opening.pose === "land3" ? LAND3_DROP : 0;
+    flight.current.sink = damp(flight.current.sink, sink, sink > flight.current.sink ? 40 : 3.5, Math.min(rawDt, 0.05));
+    pivot.current.position.y -= flight.current.sink;
 
     const front: Vec3 = [-Math.sin(rt.yaw), 0, -Math.cos(rt.yaw)];
     const toChar = (x: number, y: number, z: number) => toCharacterSpace([x, y, z], [0, 1, 0], front);
@@ -70,7 +76,12 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     let roll = 0;
 
     const shoulder = rt.pos.y + 1.5;
-    if (riding && vehicle) {
+    if (opening.pose) {
+      // The arrival cinematic: feet-first drop, then the superhero landing.
+      targets = opening.pose === "drop" ? dropPose(clock.elapsedTime) : land3Pose();
+      rate = opening.pose === "land3" ? 40 : 8;
+      if (opening.pose === "land3") head = { turn: 0, nod: -0.5 - Math.min(1, Math.max(0, opening.since - 0.9) / 0.8) * 0.45, tilt: 0 };
+    } else if (riding && vehicle) {
       targets = rideTargets(Math.min(1, Math.abs(vehicle.speed) / 40), pad.move.x);
       rate = 12;
       // The root faces backwards relative to the bike's frame, so the bike's lean and pitch flip.

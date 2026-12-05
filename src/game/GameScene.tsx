@@ -20,6 +20,7 @@ import { useEnvironment } from "./rig/model";
 import { useGame } from "./state";
 import { Traffic } from "./Traffic";
 import { SkidMarks } from "./SkidMarks";
+import { LandingFx } from "./LandingFx";
 
 export type GameQuality = { dpr: [number, number]; antialias: boolean; texScale: number; bloom: boolean };
 
@@ -53,7 +54,8 @@ function Environment() {
   return null;
 }
 
-export default function GameScene({ quality, reducedMotion, onReady, onContextLost }: { quality: GameQuality; reducedMotion: boolean; onReady: () => void; onContextLost: () => void }) {
+/** `paused`: stop rendering (the dimensional fall plays on its own canvas above). */
+export default function GameScene({ quality, reducedMotion, paused = false, onReady, onContextLost }: { quality: GameQuality; reducedMotion: boolean; paused?: boolean; onReady: () => void; onContextLost: () => void }) {
   const heroId = useGame((s) => s.hero);
   const hero = HEROES[heroId];
   const animate = !reducedMotion;
@@ -62,6 +64,7 @@ export default function GameScene({ quality, reducedMotion, onReady, onContextLo
   return (
     <Canvas
       className="!absolute inset-0"
+      frameloop={paused ? "never" : "always"}
       dpr={quality.dpr}
       gl={{ antialias: quality.antialias, powerPreference: "high-performance", stencil: false }}
       camera={{ fov: 62, near: 0.1, far: 2200, position: [0, 6, 190] }}
@@ -95,6 +98,7 @@ export default function GameScene({ quality, reducedMotion, onReady, onContextLo
         <CityDistricts />
         <Traffic />
         <SkidMarks />
+        <LandingFx />
         <HeroAvatar key={hero.id} hero={hero} />
         <Effects hero={hero.id} />
         <HeroController />
