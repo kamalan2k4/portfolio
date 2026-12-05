@@ -147,6 +147,13 @@ export function UniverseGateway() {
     return () => clearTimeout(id);
   }, [open]);
 
+  // Fetch the game while the story plays, so ENTER goes straight into the fall.
+  useEffect(() => {
+    if (step < 3) return;
+    const id = window.setTimeout(() => void loadGame(), 300);
+    return () => clearTimeout(id);
+  }, [step]);
+
   const skip = () => {
     sfx.click();
     setStep(7);
@@ -165,9 +172,10 @@ export function UniverseGateway() {
     endPad();
     activationSurge(1.5);
     warp.current = 1;
-    window.setTimeout(() => setFlash(true), 1300);
+    window.setTimeout(() => setFlash(true), 1000);
     window.setTimeout(async () => {
       const ok = await enter();
+      // (The game chunk was preloaded during the intro, so the fall starts straight away.)
       if (!ok) {
         warp.current = 0;
         setActivating(false);
@@ -222,27 +230,27 @@ export function UniverseGateway() {
       {/* The story and the gate. */}
       <section aria-labelledby="universe-title" className="absolute inset-0 grid place-items-center px-6 text-center">
         <div className={`relative w-full max-w-4xl transition-all duration-700 ${activating ? "scale-110 opacity-0 blur-md" : ""}`}>
-          <div aria-hidden className="relative h-12 sm:h-14">
+          <div aria-hidden className="relative h-12 sm:h-14 [@media(max-height:32rem)]:h-9">
             {line(1, "Every universe has a story.")}
             {line(3, "Beyond the ordinary lies a world yet to be explored.")}
           </div>
-          <h1 id="universe-title" className={`mt-2 font-display text-5xl font-bold tracking-[0.12em] sm:text-7xl md:text-8xl ${step >= 5 ? anim("uv-reveal") : "opacity-0"}`}>
+          <h1 id="universe-title" className={`mt-2 font-display text-5xl font-bold tracking-[0.12em] sm:text-7xl md:text-8xl [@media(max-height:32rem)]:text-4xl ${step >= 5 ? anim("uv-reveal") : "opacity-0"}`}>
             <span className="uv-gradient-text">KAMALAN&apos;S UNIVERSE</span>
           </h1>
           <p className="sr-only">Portfolio of Kamalan C S, software engineer: full-stack, AI and cloud. Explore it as a playable 3D world, or use the quick links for the resume, projects and contact.</p>
-          <p className={`mt-5 text-base text-white/70 sm:text-lg ${step >= 6 ? anim("uv-line-in") : "opacity-0"}`}>Brace yourself. You&apos;re about to enter my world.</p>
+          <p className={`mt-5 text-base text-white/70 sm:text-lg [@media(max-height:32rem)]:mt-2 [@media(max-height:32rem)]:text-sm ${step >= 6 ? anim("uv-line-in") : "opacity-0"}`}>Brace yourself. You&apos;re about to enter my world.</p>
+          <div className={`relative mx-auto mt-10 w-fit sm:mt-12 [@media(max-height:32rem)]:mt-4 ${step >= 7 ? anim("uv-line-in") : "pointer-events-none opacity-0"}`}>
+            <div className={activating ? "uv-implode-run" : ""}>
+              <button type="button" onClick={activate} onMouseEnter={() => sfx.hover()} onFocus={() => void loadGame()} className="uv-gate group relative isolate rounded-full px-9 py-4 sm:px-12 sm:py-5" disabled={activating}>
+                <span aria-hidden className="uv-gate-ring absolute -inset-[2px] -z-10 rounded-full" />
+                <span aria-hidden className="absolute inset-0 -z-10 rounded-full bg-[#0b0520]/90" />
+                <span className="font-display text-sm font-bold tracking-[0.22em] whitespace-nowrap text-white sm:text-base sm:tracking-[0.35em]">ENTER THE UNIVERSE</span>
+              </button>
+            </div>
+            {activating && <span aria-hidden className="uv-shock pointer-events-none absolute top-1/2 left-1/2 h-[220vmax] w-[220vmax] rounded-full" />}
+          </div>
         </div>
 
-        <div className={`absolute bottom-[16vh] left-1/2 -translate-x-1/2 ${step >= 7 ? anim("uv-line-in") : "pointer-events-none opacity-0"}`}>
-          <div className={activating ? "uv-implode-run" : ""}>
-            <button type="button" onClick={activate} onMouseEnter={() => sfx.hover()} onFocus={() => void loadGame()} className="uv-gate group relative isolate rounded-full px-9 py-4 sm:px-12 sm:py-5" disabled={activating}>
-              <span aria-hidden className="uv-gate-ring absolute -inset-[2px] -z-10 rounded-full" />
-              <span aria-hidden className="absolute inset-0 -z-10 rounded-full bg-[#0b0520]/90" />
-              <span className="font-display text-sm font-bold tracking-[0.22em] whitespace-nowrap text-white sm:text-base sm:tracking-[0.35em]">ENTER THE UNIVERSE</span>
-            </button>
-          </div>
-          {activating && <span aria-hidden className="uv-shock pointer-events-none absolute top-1/2 left-1/2 h-[220vmax] w-[220vmax] rounded-full" />}
-        </div>
         {/* Shown at once (even mid-intro, or on a deep link) when the 3D world can't run. */}
         {(mode.state === "unsupported" || mode.state === "failed") && (
           <div className="absolute inset-x-0 bottom-[7vh] z-10 mx-auto max-w-md rounded-xl border border-amber/30 bg-black/70 px-4 py-3 text-center backdrop-blur-md">
@@ -260,7 +268,7 @@ export function UniverseGateway() {
             </Link>
           ))}
         </nav>
-        <p className="hidden text-xs text-white/40 md:block">Best with sound on · Move with WASD, look with the mouse</p>
+        <p className="hidden text-xs text-white/40 md:block">Move with WASD · look with the mouse</p>
         {step < 7 && (
           <button type="button" onClick={skip} className="shrink-0 rounded-full border border-white/20 bg-black/40 px-4 py-2 font-mono text-xs tracking-[0.3em] text-white/75 uppercase backdrop-blur transition hover:text-white">
             Skip intro <span aria-hidden>▸▸</span>
@@ -268,7 +276,7 @@ export function UniverseGateway() {
         )}
       </footer>
 
-      <div aria-hidden className={`pointer-events-none absolute inset-0 z-20 bg-white transition-opacity ease-in ${flash ? "opacity-100 duration-300" : "opacity-0 duration-700"}`} />
+      <div aria-hidden className={`pointer-events-none absolute inset-0 z-20 bg-[radial-gradient(circle_at_center,#2a1060_0%,#04020b_70%)] transition-opacity ease-in ${flash ? "opacity-100 duration-500" : "opacity-0 duration-700"}`} />
       <GamePortal mode={mode} exit={exit} fail={fail} entry="universe" />
     </main>
   );

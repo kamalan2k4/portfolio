@@ -18,6 +18,8 @@ type Engine = {
 };
 
 let engine: Engine | null = null;
+/** Master switch. Off: every sfx, loop and music call is a no-op and no sound UI is shown. */
+export const SOUND_ON = false;
 let enabled = true;
 const listeners = new Set<(on: boolean) => void>();
 
@@ -61,11 +63,13 @@ function create(): Engine | null {
 
 /** Creates/resumes the audio context. Call from a user gesture (click, key). */
 export function unlockSound() {
+  // Sound is switched off site-wide (the owner's choice): no audio context is ever created.
+  if (!SOUND_ON) return;
   if (!engine) engine = create();
   if (engine && engine.ctx.state === "suspended") void engine.ctx.resume();
 }
 
-export const soundEnabled = () => enabled;
+export const soundEnabled = () => SOUND_ON && enabled;
 
 /** Raw access for the synthesised score (src/lib/music.ts): null while muted or locked. */
 export function audioOut(bus: Bus = "music"): { ctx: AudioContext; out: GainNode; noise: AudioBuffer } | null {

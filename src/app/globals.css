@@ -307,3 +307,21 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .holo-in { animation: none; }
 }
+
+/* Tailwind v4 resets buttons to the default cursor: everything clickable gets the hand. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="radio"],
+  [role="tab"],
+  [role="menuitem"],
+  summary,
+  label[for],
+  select,
+  a[href] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}

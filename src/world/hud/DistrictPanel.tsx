@@ -271,6 +271,9 @@ function DistrictBody({ id }: { id: DistrictId }) {
             <button type="button" className="btn btn-primary" onClick={() => useWorld.getState().openProject(p.projectSlug, "product-city")}>
               How it&apos;s built
             </button>
+            <ExternalLink href={profile.links.csbros} className="btn btn-ghost">
+              Visit csbros.in
+            </ExternalLink>
             <ExternalLink href={csbrosReleaseUrl} className="btn btn-ghost">
               Release notes
             </ExternalLink>

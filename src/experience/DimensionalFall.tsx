@@ -18,7 +18,6 @@ import { HEROES } from "@/game/heroes";
 import { useHeroModel } from "@/game/rig/model";
 import { divePose, skydivePose } from "@/game/human/scriptedPoses";
 import { useShader } from "@/game/useShader";
-import type { ShaderMaterial } from "three";
 
 /**
  * Dimensional travel: the human falls through a colourful vortex between worlds, past
@@ -53,7 +52,6 @@ const TABLE = (() => {
   for (let i = 1; i < n; i++) out[i] = out[i - 1] + speedAt((i - 1) * STEP) * STEP;
   return out;
 })();
-const BEFORE = 4; // seconds of virtual fall before t = 0, so islands can already be passing.
 const fallen = (t: number) => {
   if (t < 0) return t * SPEEDS[0];
   const f = t / STEP;
@@ -196,24 +194,6 @@ function rand(seed: number) {
   };
 }
 
-type IslandDef = { pass: number; x: number; z: number; size: number; spin: number; temple: boolean; falls: boolean; seed: number };
-
-const ISLANDS: IslandDef[] = (() => {
-  const r = rand(7);
-  const out: IslandDef[] = [];
-  for (let pass = -BEFORE; pass < FALL_END + 1; pass += 0.62) {
-    const a = r() * Math.PI * 2;
-    const rad = 10 + r() * 15;
-    out.push({ pass: pass + r() * 0.3, x: Math.cos(a) * rad, z: Math.sin(a) * rad, size: 1.6 + r() * 3.2, spin: (r() - 0.5) * 0.3, temple: r() > 0.35, falls: r() > 0.3, seed: Math.floor(r() * 1e6) });
-  }
-  // Hero islands placed for the shots: one rushing past behind him in the side shot,
-  // one looming above in the low shot, one sweeping through the orbit.
-  out.push({ pass: 3.75, x: -15, z: -7, size: 3.2, spin: 0.15, temple: true, falls: true, seed: 11 });
-  out.push({ pass: 4.95, x: 6, z: -8, size: 4.5, spin: -0.1, temple: true, falls: true, seed: 12 });
-  out.push({ pass: 6.9, x: -5, z: 7, size: 3.8, spin: 0.2, temple: true, falls: true, seed: 13 });
-  return out;
-})();
-
 const MAT = {
   tunnel: { vertexShader: TUNNEL_VERT, fragmentShader: TUNNEL_FRAG, uniforms: u.tunnel, side: BackSide, depthWrite: false },
   exit: { vertexShader: UV_VERT, fragmentShader: EXIT_FRAG, uniforms: u.exit, transparent: true, depthWrite: false },
@@ -222,69 +202,6 @@ const MAT = {
   sparks: { vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG, uniforms: u.sparks, transparent: true, depthWrite: false, blending: AdditiveBlending },
   water: { vertexShader: UV_VERT, fragmentShader: WATER_FRAG, uniforms: u.water, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending },
 };
-
-const ROCK = new Color("#6b4f3a");
-const ROCK_DARK = new Color("#3b2a20");
-const GRASS = new Color("#4fae5c");
-const GOLD = new Color("#f8c25c");
-const STONE = new Color("#efe6d4");
-
-function Island({ def, register, water }: { def: IslandDef; register: (g: Group | null) => void; water: ShaderMaterial }) {
-  const r = useMemo(() => rand(def.seed + 1), [def.seed]);
-  const trees = useMemo(() => Array.from({ length: 3 + Math.floor(r() * 4) }, () => [(r() - 0.5) * 1.5, (r() - 0.5) * 1.5, 0.3 + r() * 0.35] as const), [r]);
-  const cols = [-0.42, -0.14, 0.14, 0.42];
-  return (
-    <group
-      ref={register}
-      position={[def.x, -1000, def.z]}
-      scale={def.size}
-    >
-      <mesh rotation-x={Math.PI} position-y={-0.85}>
-        <coneGeometry args={[1, 1.7, 7, 2]} />
-        <meshStandardMaterial color={ROCK} flatShading roughness={0.95} />
-      </mesh>
-      <mesh rotation-x={Math.PI} position-y={-1.75} scale={[0.45, 0.6, 0.45]}>
-        <coneGeometry args={[1, 1.4, 6]} />
-        <meshStandardMaterial color={ROCK_DARK} flatShading />
-      </mesh>
-      <mesh position-y={0.02}>
-        <cylinderGeometry args={[1.02, 1, 0.12, 7]} />
-        <meshStandardMaterial color={GRASS} flatShading roughness={0.8} />
-      </mesh>
-      {trees.map(([x, z, h], i) => (
-        <mesh key={i} position={[x, 0.08 + h / 2, z]}>
-          <coneGeometry args={[h * 0.35, h, 5]} />
-          <meshStandardMaterial color="#2f7d46" flatShading />
-        </mesh>
-      ))}
-      {def.temple && (
-        <group position={[0.1, 0.08, 0.1]} scale={0.55}>
-          <mesh position-y={0.06}>
-            <boxGeometry args={[1.1, 0.12, 0.8]} />
-            <meshStandardMaterial color={STONE} />
-          </mesh>
-          {cols.map((x) =>
-            [-0.28, 0.28].map((z) => (
-              <mesh key={`${x}${z}`} position={[x, 0.36, z]}>
-                <cylinderGeometry args={[0.045, 0.05, 0.5, 6]} />
-                <meshStandardMaterial color={STONE} />
-              </mesh>
-            )),
-          )}
-          <mesh position-y={0.66} rotation-y={Math.PI / 4}>
-            <coneGeometry args={[0.78, 0.38, 4]} />
-            <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.55} metalness={0.6} roughness={0.35} />
-          </mesh>
-        </group>
-      )}
-      {def.falls && (
-        <mesh position={[0.95, -2.6, 0]} rotation-y={Math.PI / 2} material={water}>
-          <planeGeometry args={[0.45, 5.4]} />
-        </mesh>
-      )}
-    </group>
-  );
-}
 
 function Streaks() {
   const geometry = useMemo(() => {
@@ -443,9 +360,9 @@ function Timeline({ onDone }: { onDone: () => void }) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
 
-    // White in from the gateway; white out into the city.
+    // Fade in from the gateway's dark; fade out into the city.
     if (fallClock.flash) {
-      const fin = Math.max(0, 1 - t / 0.6);
+      const fin = Math.max(0, 1 - t / 0.45);
       const fout = Math.max(0, Math.min(1, (t - (FALL_END - 0.55)) / 0.5));
       fallClock.flash.style.opacity = String(Math.max(fin, fout));
     }
@@ -455,37 +372,6 @@ function Timeline({ onDone }: { onDone: () => void }) {
     }
   });
   return null;
-}
-
-function Islands() {
-  const refs = useRef<(Group | null)[]>([]);
-  const water = useShader(MAT.water);
-  useFrame(() => {
-    const t = fallClock.t;
-    const now = fallen(t);
-    ISLANDS.forEach((d, i) => {
-      const g = refs.current[i];
-      if (!g) return;
-      const y = now - fallen(d.pass);
-      g.visible = y > -360 && y < 80;
-      g.position.y = y;
-      g.rotation.y = d.spin * t + i;
-    });
-  });
-  return (
-    <>
-      {ISLANDS.map((d, i) => (
-        <Island
-          key={i}
-          def={d}
-          water={water}
-          register={(g) => {
-            refs.current[i] = g;
-          }}
-        />
-      ))}
-    </>
-  );
 }
 
 /** The tunnel, the exit light below and the entrance far above. */
@@ -540,7 +426,6 @@ export default function DimensionalFall({ onDone, dpr }: { onDone: () => void; d
         <Vortex />
         <Streaks />
         <Sparks />
-        <Islands />
         <FallingHero />
         <Timeline onDone={end} />
       </Canvas>
@@ -551,7 +436,7 @@ export default function DimensionalFall({ onDone, dpr }: { onDone: () => void; d
         ref={(el) => {
           fallClock.flash = el;
         }}
-        aria-hidden className="pointer-events-none absolute inset-0 bg-white" style={{ opacity: 1 }} />
+        aria-hidden className="pointer-events-none absolute inset-0 bg-[#05020c]" style={{ opacity: 1 }} />
       <p className="sr-only" role="status">
         Falling through the dimensions into Kamalan&apos;s world. Press Escape to skip.
       </p>

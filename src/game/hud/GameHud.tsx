@@ -20,11 +20,24 @@ import { openSuitSelector } from "../suits";
 import { SuitUi } from "./SuitUi";
 import { SuitupHud } from "./SuitupHud";
 import { HeroHud } from "./HeroHud";
-import { Wayfinder } from "./Wayfinder";
+import { MusicPlayer } from "./MusicPlayer";
 
 const btn = "btn btn-ghost min-h-11 gap-2 bg-black/50 px-3 backdrop-blur-md sm:px-4";
 
-export function GameHud({ touch, onExit, teleport }: { touch: boolean; onExit: () => void; teleport: (id: DistrictId) => void }) {
+/** The HUD, plus the music player, which stays mounted (and playing) through cinematics. */
+export function GameHud(props: { touch: boolean; onExit: () => void; teleport: (id: DistrictId) => void }) {
+  const phase = useGame((s) => s.phase);
+  const seq = useGame((s) => s.seq);
+  const overlay = useWorld((s) => s.overlay);
+  return (
+    <>
+      <HudBody {...props} />
+      {(phase === "play" || phase === "landing") && <MusicPlayer visible={phase === "play" && !seq && overlay === "none"} />}
+    </>
+  );
+}
+
+function HudBody({ touch, onExit, teleport }: { touch: boolean; onExit: () => void; teleport: (id: DistrictId) => void }) {
   const heroId = useGame((s) => s.hero);
   const phase = useGame((s) => s.phase);
   const suitUi = useGame((s) => s.suitUi);
@@ -83,7 +96,6 @@ export function GameHud({ touch, onExit, teleport }: { touch: boolean; onExit: (
           </button>
         </nav>
       </div>
-      {suitUi === "none" && overlay === "none" && <Wayfinder teleport={teleport} touch={touch} />}
       {suitUi === "none" && <Reticle />}
       <Speedometer touch={touch} />
       {!touch && suitUi === "none" && <Prompts />}
@@ -328,6 +340,14 @@ function CityMap({ teleport }: { teleport: (id: DistrictId) => void }) {
             </li>
           ))}
         </ul>
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
+          <a href="https://csbros.in" target="_blank" rel="noreferrer" className="btn btn-ghost min-h-10 px-4 text-sm">
+            CSBROS site ↗
+          </a>
+          <a href="https://blogs-of-kamal.vercel.app" target="_blank" rel="noreferrer" className="btn btn-ghost min-h-10 px-4 text-sm">
+            Blog ↗
+          </a>
+        </div>
       </div>
     </Sheet>
   );

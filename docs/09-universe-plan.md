@@ -43,7 +43,9 @@ The portfolio content lives in the city's landmarks. A recruiter can always jump
 
 ### Audio
 
-All sound is synthesised in WebAudio, music included (pads, pulses, risers, impacts), so nothing needs licensing.
+All sound was synthesised in WebAudio (pads, pulses, risers, impacts). After play-testing, the user asked for **no audio**: `SOUND_ON = false` in `src/lib/sound.ts` turns every effect, loop and score off, and the sound toggles are hidden. Flip it to bring the synth back.
+
+Instead, the game has a **music player** (`src/game/hud/MusicPlayer.tsx`): a Spotify embed behind the "♪ Music" button. It plays a default playlist or any Spotify playlist, album or track link the visitor pastes (saved on the device as `kcs-spotify`). Signed-in Spotify users get full tracks; everyone else gets 30-second previews. Hiding the panel keeps the music playing, cinematics included.
 
 ## Experience state machine (`src/experience/state.ts`)
 
@@ -62,9 +64,9 @@ Every cinematic state:
 
 ## Navigation (kept simple)
 
-- A **"Go to" bar** is always visible: the six portfolio places as large buttons.
-- Picking a place shows a **guide beacon and an on-screen arrow** with its distance. The player can walk there, or press **Travel** to arrive instantly.
-- **E** opens the place's content.
+- Every portfolio place has a readable **holo-panel** over it; **E** opens the place's content.
+- **Map** (M) shows every place and fast-travels there, with links out to the CSBROS site and the blog. The product-city panel links to csbros.in too.
+- The always-visible "Go to" bar was removed after play-testing (the user found it cluttered).
 - **Quick access** (resume, projects, contact) is available at all times, from the gateway onwards.
 
 ## Milestones (each one is committed, pushed and deployed)
@@ -75,14 +77,17 @@ Status: **1–11 done** (2026-12-05).
   - `/recruiter` shows three featured projects (linking to all of them), three bullets per role, and skills as one line per group (4,669 → 3,228 px).
   - Game settings live in the controls sheet (`?`): Quality (Auto/High/Balanced/Low) and Motion (System/Full/Reduced). They are saved on the device (`kcs-quality`, `kcs-motion`), honoured by `detectCapability`, and DPR and bloom change live.
   - No WebGL: the gateway still runs (2D canvas), and ENTER or `/#explore` shows the text fallback with recruiter mode at once.
-  - Mobile: the speedometer moved out of the Go-to bar's way, and the human's touch buttons are Jump / Move / Roll.
+  - Mobile: the speedometer moved to the bottom, and the human's touch buttons are Jump / Move / Roll.
   - Play-test: `scripts/universe-fallbacks.mjs`.
-- **Navigation** (milestone 10; `src/game/Wayfinding.tsx`, `hud/Wayfinder.tsx`):
-  - A "Go to" bar under the top bar: the seven portfolio places (keys 1–7).
-  - Picking a place lights its beacon, shows its name, distance and Travel (G), and puts a marker over it on screen, or an arrow at the screen edge when it's behind you.
-  - At the place: "You're here" with Open (E).
+- **Navigation** (milestone 10; `src/game/Wayfinding.tsx`):
   - Each place has a readable holo-panel (name, what's there, "press E"). It is drawn over buildings like an AR label, grows with distance and fades out beyond 150 m.
-  - Play-test: `scripts/universe-nav.mjs`.
+  - The "Go to" bar and arrow (`hud/Wayfinder.tsx`) were removed at the user's request; the map does fast travel.
+- **Feedback round** (after milestone 11):
+  - Audio off site-wide; Spotify music player in the game (see Audio).
+  - The fall has no floating islands (vortex, streaks and the exit light only).
+  - ENTER → fall goes through a dark violet fade (no white flash), and the game bundle preloads while the text sequence plays.
+  - The ENTER button sits under the "Brace yourself" line in the page flow, with short-screen sizes; pointer cursors on every button and link (`globals.css`).
+  - Play-tests: `scripts/ui-audit.mjs` (nine screen sizes: overlap, off-screen, cursor, overflow) and `scripts/universe-enter.mjs` (transition brightness, fall, music, map).
 - **Suit cinematics** (milestones 5–9; `src/game/suitup/`):
   - `seq.ts`: one timeline per kind (iron-on 18.4 s, iron-off 5.4 s, nano-on 6.4 s, nano-off 3.6 s), with beats, cameras, sound cues, skip (Esc / button) and the hero swap.
   - `bay.ts` + `IronArmour.tsx`: the glass armour bay on the Stark Tower deck (five chambers; the Mark 85 in chamber 3, the rest vacant; "DEPLOYED" while worn). The pieces are cut at runtime from the Mark 85.
@@ -99,10 +104,10 @@ Status: **1–11 done** (2026-12-05).
   - The holographic suit selector (T, or the hero button in the HUD) projects the highlighted suit as a rotating hologram beside the hero.
   - Suits go on and off with a holographic quick-change (a scan ring sweeps up the body).
   - Play-test: `scripts/universe-suits.mjs`.
-- **Gateway** (`src/components/universe`): 2D canvas cosmos, text sequence, energy gate, skip, motion and sound toggles, quick access.
-- **Fall** (`src/experience/DimensionalFall.tsx`): 10.6 s, seven shots, procedural vortex, islands, temples and waterfalls. The city grid inside the exit light is shaded; the islands are code-built, not sculpted assets.
+- **Gateway** (`src/components/universe`): 2D canvas cosmos, text sequence, energy gate, skip, motion toggle, quick access.
+- **Fall** (`src/experience/DimensionalFall.tsx`): 10.6 s, seven shots, procedural vortex and streaks. The city grid inside the exit light is shaded. The floating islands were removed after play-testing.
 - **Arrival** (`src/game/landing.ts`, `LandingFx.tsx`): portal, slow-motion drop, three-point landing, shockwave, cracks, welcome banner.
-- **Score** (`src/lib/music.ts`): synthesised.
+- **Score** (`src/lib/music.ts`): synthesised; currently off (`SOUND_ON`).
 - **Play-test scripts**: `scripts/universe.mjs` (the whole opening) and `scripts/universe-landing.mjs`.
 
 1. Cosmic gateway replaces the home page (text sequence, energy-gate button, skip, sound and reduced-motion toggles, quick access).
