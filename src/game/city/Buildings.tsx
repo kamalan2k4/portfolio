@@ -1,10 +1,11 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, Color, InstancedBufferAttribute, type InstancedMesh, Object3D, ShaderMaterial, UniformsLib, UniformsUtils } from "three";
 import { useDispose } from "@/world/scene/useDispose";
-import { buildings } from "./layout";
+import { buildings, MASONRY_TINTS } from "./layout";
 import { MOON_DIR } from "./palette";
 
-const TINTS = ["#141a26", "#1a1f2c", "#201f26", "#131e26", "#24262f", "#1c1824"].map((c) => new Color(c));
+// [0, MASONRY_TINTS): prewar brick and limestone; the rest: glass and steel.
+const TINTS = ["#4a2a22", "#5a3428", "#6b5e50", "#7a6d5c", "#3f3a36", "#141a26", "#1b2130", "#232731", "#0f141c", "#2a2e38"].map((c) => new Color(c));
 
 /**
  * Every tower in one instanced draw. The shader draws procedural, anti-aliased windows
@@ -41,7 +42,7 @@ export function Buildings() {
             #include <fog_vertex>
           }`,
         fragmentShader: /* glsl */ `
-          uniform vec3 tints[6];
+          uniform vec3 tints[10];
           uniform vec3 moonDir;
           varying vec3 vWorld;
           varying vec3 vN;
@@ -55,11 +56,14 @@ export function Buildings() {
             vec3 col = base * shade;
             if (abs(n.y) < 0.5) {
               float u = abs(n.x) > 0.5 ? vWorld.z : vWorld.x;
-              vec2 g = vec2(u / 1.9, vWorld.y / 3.4);
+              // Prewar masonry: narrower, more widely spaced windows; glass towers: dense grids.
+              bool masonry = vInfo.x < ${MASONRY_TINTS}.0 - 0.5;
+              vec2 g = masonry ? vec2(u / 2.6, vWorld.y / 3.3) : vec2(u / 1.9, vWorld.y / 3.4);
               vec2 cell = floor(g);
               vec2 f = fract(g);
               vec2 w = fwidth(g);
-              float mx = smoothstep(0.16 - w.x, 0.16 + w.x, f.x) * (1.0 - smoothstep(0.84 - w.x, 0.84 + w.x, f.x));
+              float wx = masonry ? 0.3 : 0.16;
+              float mx = smoothstep(wx - w.x, wx + w.x, f.x) * (1.0 - smoothstep(1.0 - wx - w.x, 1.0 - wx + w.x, f.x));
               float my = smoothstep(0.26 - w.y, 0.26 + w.y, f.y) * (1.0 - smoothstep(0.88 - w.y, 0.88 + w.y, f.y));
               float win = mx * my;
               // Whole floors tend to be lit or dark together, with individual exceptions.
@@ -69,7 +73,7 @@ export function Buildings() {
               float tone = hash(cell * 1.7 + vInfo.z);
               vec3 lamp = tone < 0.62 ? vec3(1.0, 0.68, 0.38) : tone < 0.9 ? vec3(0.55, 0.78, 1.0) : vec3(0.9, 0.92, 1.0);
               lamp *= 0.55 + 1.3 * hash(cell + 9.0);
-              vec3 glass = mix(vec3(0.015, 0.025, 0.05), vec3(0.07, 0.09, 0.18), clamp(vWorld.y / 220.0, 0.0, 1.0)) + vec3(0.05, 0.04, 0.08) * pow(1.0 - abs(f.x - 0.5) * 2.0, 6.0);
+              vec3 glass = (masonry ? vec3(0.02, 0.022, 0.03) : mix(vec3(0.015, 0.025, 0.05), vec3(0.07, 0.09, 0.18), clamp(vWorld.y / 220.0, 0.0, 1.0))) + vec3(0.05, 0.04, 0.08) * pow(1.0 - abs(f.x - 0.5) * 2.0, 6.0);
               vec3 winCol = mix(glass, lamp, on);
               // Far away, average the pattern instead of shimmering.
               float far = smoothstep(0.22, 0.55, max(w.x, w.y));

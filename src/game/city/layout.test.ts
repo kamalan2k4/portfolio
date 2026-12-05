@@ -1,63 +1,77 @@
 import { describe, expect, it } from "vitest";
+import { Vector3 } from "three";
 import { destinations } from "@/content/destinations";
 import { cityPlacement } from "./CityDistricts";
-import { buildings, collide, ISLAND, nearbyBuildings, parkingSpots, PLAZA_HEIGHT, raycastBuildings, streetLines, surfaceBelow } from "./layout";
-import { cars, hitCars, hitCarsAlong, laneInStreet, TRAFFIC_COUNT, wreck } from "../vehicles";
-import { Vector3 } from "three";
+import { avenueLines, BLOCK_X, BLOCK_Z, blockKind, buildings, collide, ISLAND_X, ISLAND_Z, LANDMARKS, nearbyBuildings, parkingSpots, raycastBuildings, streetLines, surfaceBelow, waterTowers } from "./layout";
+import { cars, hitCars, hitCarsAlong, lanesInRoads, TRAFFIC_COUNT, wreck } from "../vehicles";
 
 const inside = (x: number, z: number) => buildings.some((b) => b.bottom === 0 && x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ);
 
-describe("city layout", () => {
-  it("generates a dense, deterministic skyline", () => {
-    expect(buildings.length).toBeGreaterThan(150);
-    expect(Math.max(...buildings.map((b) => b.top))).toBeGreaterThan(90);
+describe("Manhattan layout", () => {
+  it("generates a dense two-peak skyline with landmarks and water towers", () => {
+    expect(buildings.length).toBeGreaterThan(250);
+    expect(Math.max(...buildings.map((b) => b.top))).toBeGreaterThan(200);
+    expect(waterTowers.length).toBeGreaterThan(30);
+    for (const id of Object.keys(LANDMARKS)) expect(buildings.some((b) => b.landmark === id)).toBe(true);
     for (const b of buildings) {
       expect(b.maxX).toBeGreaterThan(b.minX);
       expect(b.top).toBeGreaterThan(b.bottom);
-      expect(Math.abs(b.minX)).toBeLessThan(ISLAND);
+      expect(Math.abs(b.minX)).toBeLessThan(ISLAND_X);
+      expect(Math.abs(b.minZ)).toBeLessThan(ISLAND_Z);
     }
   });
 
-  it("keeps every district plaza and viewpoint clear of towers", () => {
+  it("uses long east–west blocks with Central Park and Times Square kept open", () => {
+    expect(BLOCK_X).toBeGreaterThan(BLOCK_Z);
+    expect(blockKind(0, -5)).toBe("park");
+    expect(blockKind(0, -1)).toBe("square");
+    expect(inside(0, -46)).toBe(false);
+    expect(inside(0, -230)).toBe(false);
+  });
+
+  it("keeps every district viewpoint walkable and outside its landmark", () => {
     for (const d of destinations) {
       const p = cityPlacement(d.id);
-      expect(inside(...p.position), `${d.id} centre`).toBe(false);
       expect(inside(...p.viewpoint), `${d.id} viewpoint`).toBe(false);
-      expect(surfaceBelow(p.viewpoint[0], p.viewpoint[1], 5)).toBeCloseTo(PLAZA_HEIGHT, 5);
+      expect(surfaceBelow(p.viewpoint[0], p.viewpoint[1], 5)).toBe(0);
     }
   });
 
-  it("keeps streets open and parked cars on the road", () => {
-    for (const s of streetLines.slice(1, -1)) expect(inside(s, 13.5)).toBe(false);
+  it("keeps avenues and streets open and cars in their lanes", () => {
+    for (const x of avenueLines.slice(1, -1)) expect(inside(x, 7)).toBe(false);
+    for (const z of streetLines.slice(1, -1)) expect(inside(7, z)).toBe(false);
     for (const p of parkingSpots) expect(inside(p.x, p.z)).toBe(false);
-    for (let line = 1; line < streetLines.length - 1; line++) expect(laneInStreet(line, 1) && laneInStreet(line, -1)).toBe(true);
+    expect(lanesInRoads()).toBe(true);
   });
 
   it("pushes a character out of a wall and lets it stand on a roof", () => {
-    const b = buildings.find((x) => x.bottom === 0 && x.top > 30)!;
+    const b = buildings.find((x) => x.bottom === 0 && x.top > 30 && !x.landmark)!;
     const cx = (b.minX + b.maxX) / 2;
-    const c = collide(b.minX + 0.2, 0, (b.minZ + b.maxZ) / 2, 0.45, 1.8);
+    const cz = (b.minZ + b.maxZ) / 2;
+    const c = collide(b.minX + 0.2, 0, cz, 0.45, 1.8);
     expect(c.hit).toBe(true);
     expect(c.x).toBeLessThanOrEqual(b.minX - 0.45 + 1e-6);
-    expect(surfaceBelow(cx, (b.minZ + b.maxZ) / 2, b.top + 0.3)).toBeGreaterThanOrEqual(b.top);
-    expect(nearbyBuildings(cx, (b.minZ + b.maxZ) / 2, 1)).toContain(b);
+    expect(surfaceBelow(cx, cz, b.top + 0.3)).toBeGreaterThanOrEqual(b.top);
+    expect(nearbyBuildings(cx, cz, 1)).toContain(b);
   });
 
   it("raycasts to building faces and the ground", () => {
-    const b = buildings.find((x) => x.bottom === 0 && x.top > 30)!;
-    const z = (b.minZ + b.maxZ) / 2;
-    const hit = raycastBuildings(b.minX - 20, 10, z, 1, 0, 0, 100)!;
-    expect(hit.normal).toEqual([-1, 0, 0]);
-    expect(hit.point[0]).toBeCloseTo(b.minX, 3);
-    const down = raycastBuildings(0, 50, 177, 0, -1, 0, 100)!;
-    expect(down.point[1]).toBeCloseTo(PLAZA_HEIGHT, 3);
+    // A street-front facade, shot from the street in front of it.
+    const b = buildings.find((x) => x.bottom === 0 && x.top > 30 && !x.landmark && !inside((x.minX + x.maxX) / 2, x.maxZ + 4))!;
+    const x = (b.minX + b.maxX) / 2;
+    const hit = raycastBuildings(x, 10, b.maxZ + 6, 0, 0, -1, 100)!;
+    expect(hit.normal).toEqual([0, 0, 1]);
+    expect(hit.point[2]).toBeCloseTo(b.maxZ, 3);
+    const down = raycastBuildings(0, 50, -46, 0, -1, 0, 100)!;
+    expect(down.point[1]).toBeCloseTo(0, 3);
   });
 });
 
 describe("vehicles", () => {
-  it("spawns traffic plus a drivable car per district", () => {
+  it("spawns traffic (mostly yellow cabs) plus a drivable car per district", () => {
     expect(cars.length).toBe(TRAFFIC_COUNT + destinations.length);
     expect(cars.slice(TRAFFIC_COUNT).every((c) => c.state === "parked")).toBe(true);
+    expect(cars.slice(0, TRAFFIC_COUNT).filter((c) => c.kind === 2).length).toBeGreaterThan(TRAFFIC_COUNT * 0.5);
   });
 
   it("wrecks cars hit by blasts and beams, once", () => {

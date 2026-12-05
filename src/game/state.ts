@@ -37,7 +37,7 @@ export const useGame = create<GameState>()((set) => ({
 
 /** Per-frame hero and camera state. Mutable on purpose: it changes every frame. */
 export const rt = {
-  pos: new Vector3(0, 0.45, 172),
+  pos: new Vector3(0, 0, 10),
   vel: new Vector3(),
   /** Facing (radians about +Y; 0 faces -Z, i.e. north into the city). */
   yaw: 0,
@@ -67,8 +67,8 @@ export const rt = {
   clock: 0,
 };
 
-export function resetRuntime(x = 0, z = 172) {
-  rt.pos.set(x, 0.45, z);
+export function resetRuntime(x = 0, z = 10) {
+  rt.pos.set(x, 0, z);
   rt.vel.set(0, 0, 0);
   rt.yaw = 0;
   rt.mode = "ground";

@@ -5,7 +5,7 @@ import type { DistrictId } from "@/content/types";
 import { useWorld } from "@/world/store";
 import { player } from "@/world/input";
 import { cityPlacement } from "./city/CityDistricts";
-import { collide, ISLAND, onIsland, raycastBuildings, SKY_LIMIT, surfaceBelow } from "./city/layout";
+import { collide, ISLAND_X, ISLAND_Z, onIsland, raycastBuildings, SKY_LIMIT, surfaceBelow } from "./city/layout";
 import { beam, body, explode, fx, stepFx } from "./fx";
 import type { HeroId } from "./heroes";
 import { attachDesktopInput, pad, takeTap } from "./input";
@@ -102,8 +102,8 @@ function moveAndCollide(dt: number, hero: HeroId) {
   }
   // Ground heroes stay on the island; flyers stay in the sky dome.
   if (rt.mode !== "fly" && !onIsland(rt.pos.x, rt.pos.z)) {
-    rt.pos.x = Math.max(-ISLAND + 1.2, Math.min(ISLAND - 1.2, rt.pos.x));
-    rt.pos.z = Math.max(-ISLAND + 1.2, Math.min(ISLAND - 1.2, rt.pos.z));
+    rt.pos.x = Math.max(-ISLAND_X + 1.2, Math.min(ISLAND_X - 1.2, rt.pos.x));
+    rt.pos.z = Math.max(-ISLAND_Z + 1.2, Math.min(ISLAND_Z - 1.2, rt.pos.z));
   }
   const r = Math.hypot(rt.pos.x, rt.pos.z);
   if (r > SKY_LIMIT) rt.pos.multiplyScalar(SKY_LIMIT / r);
@@ -411,8 +411,9 @@ export function HeroController() {
     // --- nearby district (E to open) ---
     let nearby: DistrictId | null = null;
     for (const d of destinations) {
-      const [x, z] = cityPlacement(d.id).position;
-      if (Math.abs(rt.pos.x - x) < 20 && Math.abs(rt.pos.z - z) < 20 && rt.pos.y < 30) nearby = d.id;
+      // Near a district's entrance (or anywhere on its roof terrace, for heroes up high).
+      const [x, z] = cityPlacement(d.id).viewpoint;
+      if (Math.hypot(rt.pos.x - x, rt.pos.z - z) < 16 && rt.pos.y < 30) nearby = d.id;
     }
     if (nearby !== game.nearby) game.set({ nearby });
     if (rt.mode !== game.mode) game.set({ mode: rt.mode });
@@ -425,7 +426,7 @@ export function HeroController() {
   return null;
 }
 
-const camState = { pos: new Vector3(0, 6, 190), fov: 62, roll: 0, orbit: 0 };
+const camState = { pos: new Vector3(0, 6, 30), fov: 62, roll: 0, orbit: 0 };
 
 function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero: HeroId) {
   const speed = rt.vel.length();

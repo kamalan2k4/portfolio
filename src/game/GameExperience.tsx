@@ -6,7 +6,6 @@ import type { Capability } from "@/world/quality";
 import { disposeExhibitTextures } from "@/world/scene/exhibitTexture";
 import { useWorld } from "@/world/store";
 import { cityPlacement } from "./city/CityDistricts";
-import { PLAZA_HEIGHT } from "./city/layout";
 import GameScene, { type GameQuality } from "./GameScene";
 import { CharacterSelect } from "./hud/CharacterSelect";
 import { GameHud } from "./hud/GameHud";
@@ -53,7 +52,7 @@ export default function GameExperience({ capability, onExit }: { capability: Cap
     if (rt.mode === "drive" && rt.car >= 0) cars[rt.car].state = "parked";
     rt.car = -1;
     const [x, z] = cityPlacement(id).viewpoint;
-    rt.pos.set(x, PLAZA_HEIGHT, z);
+    rt.pos.set(x, 0, z);
     rt.vel.set(0, 0, 0);
     rt.mode = "ground";
     rt.yaw = 0;

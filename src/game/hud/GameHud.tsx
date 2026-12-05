@@ -8,7 +8,7 @@ import { NovaPanel } from "@/world/hud/NovaPanel";
 import { Sheet, SheetHeader } from "@/world/hud/Sheet";
 import { useWorld } from "@/world/store";
 import { cityPlacement } from "../city/CityDistricts";
-import { BLOCK, blockKind, ISLAND, N, PITCH } from "../city/layout";
+import { BLOCK_X, BLOCK_Z, blockKind, ISLAND_X, ISLAND_Z, NX, NZ, PITCH_X, PITCH_Z } from "../city/layout";
 import { HEROES } from "../heroes";
 import { rt, useGame } from "../state";
 import { TouchControls } from "./TouchControls";
@@ -178,7 +178,7 @@ function Intro({ name, accent, tagline }: { name: string; accent: string; taglin
   );
 }
 
-const span = 2 * (ISLAND + 10);
+const span = 2 * (Math.max(ISLAND_X, ISLAND_Z) + 10);
 const pct = (v: number) => `${((v + span / 2) / span) * 100}%`;
 
 /** City map: blocks, districts, your position; tap a district to fast-travel there. */
@@ -201,7 +201,7 @@ function CityMap({ teleport }: { teleport: (id: DistrictId) => void }) {
     return () => cancelAnimationFrame(raf);
   }, [open]);
   const blocks = [];
-  for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) blocks.push({ i, j, kind: blockKind(i, j) });
+  for (let i = -NX; i <= NX; i++) for (let j = -NZ; j <= NZ; j++) blocks.push({ i, j, kind: blockKind(i, j) });
   const go = (id: DistrictId) => {
     close();
     teleport(id);
@@ -213,7 +213,7 @@ function CityMap({ teleport }: { teleport: (id: DistrictId) => void }) {
         <div className="relative mx-auto aspect-square w-full max-w-[440px] rounded-xl bg-[#0b1630]">
           <svg viewBox={`${-span / 2} ${-span / 2} ${span} ${span}`} className="absolute inset-0 h-full w-full" aria-hidden>
             {blocks.map((b) => (
-              <rect key={`${b.i},${b.j}`} x={b.i * PITCH - BLOCK / 2} y={b.j * PITCH - BLOCK / 2} width={BLOCK} height={BLOCK} rx={2} fill={b.kind === "park" ? "#163d24" : b.kind === "district" ? "#2b3150" : "#1d2335"} />
+              <rect key={`${b.i},${b.j}`} x={b.i * PITCH_X - BLOCK_X / 2} y={b.j * PITCH_Z - BLOCK_Z / 2} width={BLOCK_X} height={BLOCK_Z} rx={2} fill={b.kind === "park" ? "#163d24" : b.kind === "landmark" ? "#3a3157" : b.kind === "square" ? "#5a2440" : "#1d2335"} />
             ))}
           </svg>
           {destinations.map((d) => {

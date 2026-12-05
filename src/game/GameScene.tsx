@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { MaterialsProvider } from "@/world/scene/kit";
 import { CityDistricts } from "./city/CityDistricts";
 import { Buildings } from "./city/Buildings";
-import { Ground, Harbor, ParkTrees, Seawall, StreetLights } from "./city/Ground";
+import { Ground, Harbor, ParkTrees, Seawall, StreetLights, SubwayEntrances, TrafficLights, WaterTowers } from "./city/Ground";
 import { NightSky } from "./city/NightSky";
 import { MOON_DIR, NIGHT } from "./city/palette";
 import { AviationLights, NeonSigns, PortfolioBillboards } from "./city/Signage";
@@ -80,11 +80,14 @@ export default function GameScene({ quality, reducedMotion, onReady, onContextLo
         <Ground />
         <Buildings />
         <StreetLights />
+        <TrafficLights animate={animate} />
+        <SubwayEntrances />
+        <WaterTowers />
         <ParkTrees />
         <NeonSigns animate={animate} />
         <PortfolioBillboards />
         <AviationLights />
-        <CityDistricts texScale={quality.texScale} />
+        <CityDistricts />
         <Traffic />
         <HeroAvatar key={hero.id} hero={hero} />
         <Effects hero={hero.id} />

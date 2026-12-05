@@ -3,7 +3,7 @@
  * Rendering (instanced) lives in Traffic.tsx; heroes damage cars through `hitCars`/`ramCars`.
  */
 import { Vector3 } from "three";
-import { collide, ISLAND, LANE, mulberry32, parkingSpots, PITCH, streetLines, surfaceBelow } from "./city/layout";
+import { AVENUE, AVENUE_LANES, avenueLines, collide, ISLAND_X, ISLAND_Z, mulberry32, parkingSpots, STREET, STREET_LANE, streetLines, surfaceBelow } from "./city/layout";
 
 export type Car = {
   x: number;
@@ -11,12 +11,14 @@ export type Car = {
   z: number;
   yaw: number;
   speed: number;
-  /** Traffic lane: which street line, which axis, which direction. */
+  /** Traffic lane: axis 0 = cross street (east–west), 1 = avenue (north–south). */
   axis: 0 | 1;
   line: number;
   dir: 1 | -1;
+  /** Avenue lane (0 inner, 1 outer). */
+  lane: number;
   color: number;
-  kind: 0 | 1; // 0 sedan, 1 sports
+  kind: 0 | 1 | 2; // 0 sedan, 1 sports, 2 yellow cab
   state: "drive" | "parked" | "player" | "wreck";
   vel: Vector3;
   spin: Vector3;
@@ -24,20 +26,27 @@ export type Car = {
   wreckT: number;
 };
 
-export const TRAFFIC_COUNT = 40;
+export const TRAFFIC_COUNT = 56;
 const MAX_TRAFFIC_SPEED = 15;
+export const TAXI = 11; // paint index of the yellow cab
 
-function laneCoord(line: number, dir: 1 | -1) {
-  return streetLines[line] + dir * LANE * 0.55;
+/** Lane centre across the road: right-hand traffic on avenues (two lanes) and streets (one). */
+function laneCoord(axis: 0 | 1, line: number, dir: 1 | -1, lane: number) {
+  // Facing east your right is south (+Z); facing south your right is west (-X).
+  return axis === 0 ? streetLines[line] + dir * STREET_LANE : avenueLines[line] - dir * AVENUE_LANES[lane];
 }
 
 function spawnTraffic(c: Car, rnd: () => number, avoid?: Vector3) {
   for (let tries = 0; tries < 20; tries++) {
-    c.axis = rnd() < 0.5 ? 0 : 1;
-    c.line = 1 + Math.floor(rnd() * (streetLines.length - 2));
+    // Avenues carry most of the traffic, as in Manhattan.
+    c.axis = rnd() < 0.4 ? 0 : 1;
+    const lines = c.axis === 0 ? streetLines : avenueLines;
+    c.line = 1 + Math.floor(rnd() * (lines.length - 2));
     c.dir = rnd() < 0.5 ? 1 : -1;
-    const along = (rnd() - 0.5) * (ISLAND * 2 - 20);
-    const across = laneCoord(c.line, c.dir);
+    c.lane = c.axis === 1 && rnd() < 0.5 ? 1 : 0;
+    const lim = c.axis === 0 ? ISLAND_X : ISLAND_Z;
+    const along = (rnd() - 0.5) * (lim * 2 - 20);
+    const across = laneCoord(c.axis, c.line, c.dir, c.lane);
     c.x = c.axis === 0 ? along : across;
     c.z = c.axis === 0 ? across : along;
     if (!avoid || Math.hypot(c.x - avoid.x, c.z - avoid.z) > 70) break;
@@ -54,12 +63,13 @@ const rnd = mulberry32(77);
 
 export const cars: Car[] = [
   ...Array.from({ length: TRAFFIC_COUNT }, () => {
-    const c: Car = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, axis: 0, line: 0, dir: 1, color: Math.floor(rnd() * 8), kind: rnd() < 0.25 ? 1 : 0, state: "drive", vel: new Vector3(), spin: new Vector3(), rot: new Vector3(), wreckT: 0 };
+    const taxi = rnd() < 0.7;
+    const c: Car = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, axis: 0, line: 0, dir: 1, lane: 0, color: taxi ? TAXI : Math.floor(rnd() * 8), kind: taxi ? 2 : rnd() < 0.25 ? 1 : 0, state: "drive", vel: new Vector3(), spin: new Vector3(), rot: new Vector3(), wreckT: 0 };
     spawnTraffic(c, rnd);
     return c;
   }),
   // Drivable hero cars parked by each district.
-  ...parkingSpots.map((p, i) => ({ x: p.x, y: 0, z: p.z, yaw: p.yaw, speed: 0, axis: 0 as const, line: 0, dir: 1 as const, color: 8 + (i % 3), kind: 1 as const, state: "parked" as const, vel: new Vector3(), spin: new Vector3(), rot: new Vector3(), wreckT: 0 })),
+  ...parkingSpots.map((p, i) => ({ x: p.x, y: 0, z: p.z, yaw: p.yaw, speed: 0, axis: 0 as const, line: 0, dir: 1 as const, lane: 0, color: 8 + (i % 3), kind: 1 as const, state: "parked" as const, vel: new Vector3(), spin: new Vector3(), rot: new Vector3(), wreckT: 0 })),
 ];
 
 /** Heading unit vector for a yaw (0 faces -Z). */
@@ -140,9 +150,8 @@ export function stepCars(dt: number, player: Vector3, input: { throttle: number;
       c.x += hx.x * c.speed * dt;
       c.z += hx.z * c.speed * dt;
       // Loop at the shore (out of sight behind the seawall fog).
-      const lim = ISLAND - 6;
-      if (c.axis === 0 && Math.abs(c.x) > lim) c.x = -Math.sign(c.x) * lim;
-      if (c.axis === 1 && Math.abs(c.z) > lim) c.z = -Math.sign(c.z) * lim;
+      if (c.axis === 0 && Math.abs(c.x) > ISLAND_X - 6) c.x = -Math.sign(c.x) * (ISLAND_X - 6);
+      if (c.axis === 1 && Math.abs(c.z) > ISLAND_Z - 6) c.z = -Math.sign(c.z) * (ISLAND_Z - 6);
     } else if (c.state === "wreck") {
       c.wreckT += dt;
       c.vel.y -= 28 * dt;
@@ -193,8 +202,8 @@ export function stepCars(dt: number, player: Vector3, input: { throttle: number;
         c.z = hit.z;
         c.speed *= -0.25;
       }
-      c.x = Math.max(-ISLAND + 3, Math.min(ISLAND - 3, c.x));
-      c.z = Math.max(-ISLAND + 3, Math.min(ISLAND - 3, c.z));
+      c.x = Math.max(-ISLAND_X + 3, Math.min(ISLAND_X - 3, c.x));
+      c.z = Math.max(-ISLAND_Z + 3, Math.min(ISLAND_Z - 3, c.z));
       c.y = surfaceBelow(c.x, c.z, 0.6);
       // Plough through traffic.
       if (Math.abs(c.speed) > 8) {
@@ -204,5 +213,10 @@ export function stepCars(dt: number, player: Vector3, input: { throttle: number;
   }
 }
 
-/** Grid sanity for tests: lanes sit inside streets. */
-export const laneInStreet = (line: number, dir: 1 | -1) => Math.abs(laneCoord(line, dir) - streetLines[line]) < (PITCH - 40) / 2;
+/** Grid sanity for tests: every lane sits inside its road. */
+export function lanesInRoads() {
+  const ok: boolean[] = [];
+  for (let line = 1; line < streetLines.length - 1; line++) for (const dir of [1, -1] as const) ok.push(Math.abs(laneCoord(0, line, dir, 0) - streetLines[line]) < STREET / 2 - 1);
+  for (let line = 1; line < avenueLines.length - 1; line++) for (const dir of [1, -1] as const) for (const lane of [0, 1]) ok.push(Math.abs(laneCoord(1, line, dir, lane) - avenueLines[line]) < AVENUE / 2 - 1);
+  return ok.every(Boolean);
+}

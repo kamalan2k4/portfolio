@@ -5,7 +5,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { useDispose } from "@/world/scene/useDispose";
 import { cars } from "./vehicles";
 
-const PAINT = ["#c7ccd6", "#1e2230", "#b3261e", "#e0b422", "#2f6fdb", "#f2f2f2", "#3c3f46", "#0f8f7a", "#ff3b3b", "#ffb020", "#3b6bff"].map((c) => new Color(c));
+// Index 11 is the New York yellow cab (vehicles.TAXI).
+const PAINT = ["#c7ccd6", "#1e2230", "#b3261e", "#6b6f78", "#2f6fdb", "#f2f2f2", "#3c3f46", "#0f8f7a", "#ff3b3b", "#ffb020", "#3b6bff", "#f3b81c"].map((c) => new Color(c));
 
 function box(w: number, h: number, d: number, x: number, y: number, z: number) {
   const g = new BoxGeometry(w, h, d).translate(x, y, z);
@@ -27,11 +28,13 @@ function carGeometry() {
     wheels: merge([wheel(0.95, -1.35), wheel(-0.95, -1.35), wheel(0.95, 1.4), wheel(-0.95, 1.4)]),
     head: merge([box(0.45, 0.14, 0.05, 0.62, 0.72, -2.21), box(0.45, 0.14, 0.05, -0.62, 0.72, -2.21)]),
     tail: merge([box(0.5, 0.14, 0.05, 0.62, 0.74, 2.21), box(0.5, 0.14, 0.05, -0.62, 0.74, 2.21)]),
+    sign: merge([box(0.7, 0.22, 0.3, 0, 1.6, 0.25)]),
   };
 }
 
 /** Car parts, body first (it carries the per-car paint). */
-const PARTS = ["body", "cabin", "wheels", "head", "tail"] as const;
+const PARTS = ["body", "cabin", "wheels", "head", "tail", "sign"] as const;
+const SIGN = PARTS.indexOf("sign");
 
 /** All cars, traffic and parked hero cars, in five instanced draws. */
 export function Traffic() {
@@ -44,10 +47,11 @@ export function Traffic() {
       wheels: new MeshStandardMaterial({ color: "#111214", roughness: 0.9 }),
       head: new MeshBasicMaterial({ color: new Color("#fff4d6").multiplyScalar(2.2), toneMapped: false }),
       tail: new MeshBasicMaterial({ color: new Color("#ff2a2a").multiplyScalar(1.8), toneMapped: false }),
+      sign: new MeshBasicMaterial({ color: new Color("#fff1b8").multiplyScalar(1.6), toneMapped: false }),
     }),
     [],
   );
-  useDispose(geo.body, geo.cabin, geo.wheels, geo.head, geo.tail, mats.body, mats.cabin, mats.wheels, mats.head, mats.tail);
+  useDispose(geo.body, geo.cabin, geo.wheels, geo.head, geo.tail, geo.sign, mats.body, mats.cabin, mats.wheels, mats.head, mats.tail, mats.sign);
   const o = useMemo(() => new Object3D(), []);
 
   useFrame(() => {
@@ -59,7 +63,11 @@ export function Traffic() {
       const s = c.kind === 1 ? 1 : 1.04;
       o.scale.set(s, c.kind === 1 ? 0.86 : 1, s);
       o.updateMatrix();
-      for (const m of list) m!.setMatrixAt(i, o.matrix);
+      for (let k = 0; k < SIGN; k++) list[k]!.setMatrixAt(i, o.matrix);
+      // Roof sign only on cabs.
+      if (c.kind !== 2) o.scale.setScalar(0);
+      o.updateMatrix();
+      list[SIGN]!.setMatrixAt(i, o.matrix);
     });
     for (const m of list) m!.instanceMatrix.needsUpdate = true;
   });

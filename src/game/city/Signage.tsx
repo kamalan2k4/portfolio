@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { CanvasTexture, Color, DoubleSide, InstancedBufferAttribute, type InstancedMesh, MeshBasicMaterial, Object3D, PlaneGeometry, ShaderMaterial, SphereGeometry, SRGBColorSpace, UniformsLib, UniformsUtils } from "three";
 import { profile } from "@/content/profile";
 import { useDispose } from "@/world/scene/useDispose";
-import { type Building, blockCenter, buildings, DISTRICT_BLOCKS, mulberry32 } from "./layout";
+import { type Building, blockCenter, buildings, mulberry32, SQUARE_BLOCKS } from "./layout";
 import { NEON } from "./palette";
 
 /** Shared sign/beacon clock (module scope: frame updates must not mutate hook values). */
@@ -158,7 +158,7 @@ function adTexture(lines: [string, string], color: string) {
 /** Big billboards advertising the portfolio, facing the arrival plaza and the Nexus. */
 export function PortfolioBillboards() {
   const placed = useMemo(() => {
-    const targets = [blockCenter(...DISTRICT_BLOCKS.arrival), blockCenter(...DISTRICT_BLOCKS.nexus)];
+    const targets = SQUARE_BLOCKS.map((b) => blockCenter(...b));
     const used = new Set<Building>();
     const out: Face[] = [];
     ADS.forEach((_, k) => {
