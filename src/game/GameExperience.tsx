@@ -9,7 +9,7 @@ import { cityPlacement } from "./city/CityDistricts";
 import GameScene, { type GameQuality } from "./GameScene";
 import { CharacterSelect } from "./hud/CharacterSelect";
 import { GameHud } from "./hud/GameHud";
-import { resetPad } from "./input";
+import { pad, resetPad } from "./input";
 import { resetRuntime, rt, useGame } from "./state";
 import { cars } from "./vehicles";
 
@@ -30,7 +30,7 @@ export default function GameExperience({ capability, onExit }: { capability: Cap
 
   useEffect(() => {
     // Dev-only inspection hook for automated play tests.
-    (window as unknown as { __hero?: unknown }).__hero = { rt, cars };
+    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad };
     const [x, z] = cityPlacement("arrival").viewpoint;
     resetRuntime(x, z);
     useGame.setState({ phase: "select", slowmo: false, mode: "ground", nearby: null, nearCar: false });

@@ -9,6 +9,8 @@ import { collide, ISLAND_X, ISLAND_Z, onIsland, raycastBuildings, SKY_LIMIT, sur
 import { beam, body, explode, fx, stepFx } from "./fx";
 import type { HeroId } from "./heroes";
 import { attachDesktopInput, pad, takeTap } from "./input";
+import { GESTURES, isGesturing, ROLL_KIND } from "./human/humanPoses";
+import { sfx, slowmoAudio, stopMix, updateMix } from "./audio";
 import { rt, useGame } from "./state";
 import { cars, heading, hitCars, hitCarsAlong, nearestCar, stepCars } from "./vehicles";
 import { destinations } from "@/content/destinations";
@@ -30,13 +32,86 @@ type Stats = { run: number; sprint: number; jump: number };
 const STATS: Record<HeroId, Stats> = {
   spiderman: { run: 11, sprint: 21, jump: 15 },
   ironman: { run: 6, sprint: 10, jump: 8 },
+  // Walks with a swagger; Shift to really run.
+  human: { run: 3.6, sprint: 9, jump: 7.5 },
 };
 
 const randomStunt = (dur = 0.7) => {
   rt.stunt.kind = Math.floor(Math.random() * 4);
   rt.stunt.t = 0;
   rt.stunt.dur = dur;
+  sfx.whoosh(0.8);
 };
+
+const stunt = (kind: number, dur: number) => {
+  rt.stunt.kind = kind;
+  rt.stunt.t = 0;
+  rt.stunt.dur = dur;
+};
+
+let reducedMotion = false;
+export const setReducedMotion = (on: boolean) => {
+  reducedMotion = on;
+};
+
+/**
+ * Cinematic slow motion: time drops to a crawl while the camera sweeps 360° around the hero.
+ * Auto-triggered moments respect a longer cooldown than the stunt key, so it stays special.
+ */
+function cinematic(manual: boolean) {
+  if (reducedMotion || rt.cine.t < 1 || rt.cine.cool > 0) return;
+  rt.cine.t = 0;
+  rt.cine.dur = 2.2;
+  rt.cine.yaw0 = rt.camYaw;
+  rt.cine.cool = manual ? 2.6 : 8;
+  useGame.getState().set({ cinematic: true });
+  slowmoAudio(true);
+}
+
+/** Q: each hero's signature stunt, framed by a cinematic. */
+function signatureStunt(hero: HeroId) {
+  const fwdX = -Math.sin(rt.yaw);
+  const fwdZ = -Math.cos(rt.yaw);
+  if (hero === "spiderman") {
+    if (rt.mode === "swing" || rt.mode === "air" || rt.mode === "zip") {
+      // Corkscrew out of the swing, with a kick of lift.
+      rt.mode = "air";
+      rt.vel.y = Math.max(rt.vel.y, 0) + 9;
+      stunt(3, 1.0);
+    } else if (rt.mode === "ground" || rt.mode === "wall") {
+      // Standing backflip, high.
+      rt.mode = "air";
+      rt.grounded = false;
+      rt.vel.set(-fwdX * 2, 14, -fwdZ * 2);
+      stunt(1, 0.95);
+    } else return;
+    sfx.thwip();
+  } else if (hero === "ironman") {
+    if (rt.mode !== "fly") {
+      rt.mode = "fly";
+      rt.grounded = false;
+      rt.vel.set(0, 16, 0);
+      stunt(2, 1.1);
+    } else {
+      // Barrel roll with an afterburner punch.
+      rt.vel.x += fwdX * 30;
+      rt.vel.z += fwdZ * 30;
+      stunt(3, 0.9);
+    }
+    sfx.repulsor();
+  } else {
+    if (rt.mode !== "ground") return;
+    // Running front flip.
+    rt.mode = "air";
+    rt.grounded = false;
+    rt.vel.x += fwdX * 3;
+    rt.vel.z += fwdZ * 3;
+    rt.vel.y = 9;
+    stunt(0, 0.85);
+  }
+  sfx.whoosh(1.2);
+  cinematic(true);
+}
 
 /** Finds a web anchor on a building ahead of and above the hero. */
 function findAnchor(out: Vector3) {
@@ -58,10 +133,18 @@ function findAnchor(out: Vector3) {
   return false;
 }
 
-function land(impact: number) {
+function land(impact: number, hero?: HeroId) {
+  const wasFlying = rt.mode === "fly";
   rt.grounded = true;
   rt.jumps = 0;
   if (rt.mode !== "drive") rt.mode = "ground";
+  if (impact > 5) sfx.land(impact / (hero === "ironman" ? 18 : 26));
+  // Iron Man's superhero landing: a hard, fast touchdown from flight.
+  if (hero === "ironman" && wasFlying && impact > 16) {
+    rt.landing = 1;
+    explode(v1.copy(rt.pos).setY(rt.pos.y + 0.1), 0.5);
+    cinematic(false);
+  }
   if (impact > 20) {
     rt.landing = 1;
     rt.shake = Math.max(rt.shake, Math.min(1, impact / 40));
@@ -82,6 +165,20 @@ function moveAndCollide(dt: number, hero: HeroId) {
       rt.vel.x -= c.nx * into;
       rt.vel.z -= c.nz * into;
     }
+    // The human vaults onto anything up to chest height he runs into.
+    if (hero === "human" && rt.mode === "ground" && Math.hypot(rt.vel.x, rt.vel.z) > 2) {
+      const top = surfaceBelow(rt.pos.x - c.nx * 0.7, rt.pos.z - c.nz * 0.7, rt.pos.y + 1.7);
+      if (top > rt.pos.y + 0.25 && top <= rt.pos.y + 1.7) {
+        rt.vel.y = Math.sqrt(2 * G * (top - rt.pos.y + 0.35));
+        rt.vel.x -= c.nx * 2.5;
+        rt.vel.z -= c.nz * 2.5;
+        rt.mode = "air";
+        rt.grounded = false;
+        rt.stunt.kind = 4;
+        rt.stunt.t = 0;
+        rt.stunt.dur = 0.5;
+      }
+    }
     // Spider-Man sticks to walls he hits in the air (or runs into while sprinting).
     if (hero === "spiderman" && (rt.mode === "air" || rt.mode === "swing" || rt.mode === "zip" || (rt.mode === "ground" && pad.sprint && pad.move.y > 0))) {
       rt.mode = "wall";
@@ -95,7 +192,7 @@ function moveAndCollide(dt: number, hero: HeroId) {
     const impact = -rt.vel.y;
     rt.pos.y = floor;
     if (rt.vel.y < 0) rt.vel.y = 0;
-    if (rt.mode !== "fly" || pad.down || rt.vel.length() < 6) land(impact);
+    if (rt.mode !== "fly" || pad.down || rt.vel.length() < 6) land(impact, hero);
   } else if (rt.pos.y > floor + 0.05 && rt.mode === "ground") {
     rt.mode = "air";
     rt.grounded = false;
@@ -140,6 +237,7 @@ function onFootStep(dt: number, hero: HeroId) {
       rt.mode = "air";
       rt.grounded = false;
       rt.jumps = 1;
+      sfx.jump();
       if (hero === "ironman") {
         // Iron Man takes off instead of jumping.
         rt.mode = "fly";
@@ -164,6 +262,7 @@ function swingStep(dt: number) {
     rt.vel.y = Math.max(rt.vel.y, 0) + 7;
     rt.vel.multiplyScalar(1.08);
     randomStunt();
+    if (rt.vel.length() > 26 && Math.random() < 0.45) cinematic(false);
   }
 }
 
@@ -198,7 +297,7 @@ function flyStep(dt: number) {
     for (const p of hitCars(v2.copy(rt.pos).addScaledVector(UP, 1), 2.6, sp * 0.8)) explode(p, Math.min(1.5, sp / 50));
   }
   // Land by descending onto a surface.
-  if (pad.down && rt.pos.y - surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y) < 0.4) land(-rt.vel.y);
+  if (pad.down && rt.pos.y - surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y) < 0.4) land(Math.max(-rt.vel.y, rt.vel.length() * 0.6), "ironman");
 }
 
 function wallStep(dt: number) {
@@ -252,11 +351,36 @@ function updateAim(camera: PerspectiveCamera) {
   else rt.aimPoint.copy(camera.position).addScaledVector(rt.aim, 260);
 }
 
+let nextGesture = 0;
+
 function attack(hero: HeroId, heavy: boolean) {
+  if (hero === "human") {
+    if (heavy) {
+      // Dodge roll along the facing direction.
+      if (rt.mode !== "ground" || (rt.attackKind === ROLL_KIND && rt.attackT < 0.6)) return;
+      rt.vel.x += -Math.sin(rt.yaw) * 9;
+      rt.vel.z += -Math.cos(rt.yaw) * 9;
+      rt.stunt.kind = 0;
+      rt.stunt.t = 0;
+      rt.stunt.dur = 0.6;
+      rt.attackKind = ROLL_KIND;
+      rt.attackT = 0;
+      sfx.whoosh(0.6);
+    } else if (!isGesturing(rt.attackKind, rt.attackT)) {
+      // Cycle through the signature moves.
+      rt.attackKind = nextGesture;
+      rt.attackT = 0;
+      sfx.gesture();
+      nextGesture = (nextGesture + 1) % GESTURES.length;
+    }
+    return;
+  }
   if (hero === "ironman") {
     const from = heavy ? v1.copy(body.chest) : v1.copy(body.rightHand);
     if (!body.ready) from.copy(rt.pos).addScaledVector(UP, 1.4);
     beam(from, rt.aimPoint, heavy);
+    if (heavy) sfx.unibeam();
+    else sfx.repulsor();
     // Beams punch through every car along their path.
     for (const p of hitCarsAlong(from, rt.aimPoint, heavy ? 3.5 : 1.8, heavy ? 30 : 16)) explode(p, heavy ? 1.4 : 0.9);
     // Surface impacts are sparks; cars get the big blasts (above).
@@ -266,6 +390,7 @@ function attack(hero: HeroId, heavy: boolean) {
     if (heavy) rt.shake = Math.max(rt.shake, 0.6);
   } else if (hero === "spiderman" && rt.aimPoint.distanceTo(rt.pos) > 4) {
     rt.mode = "zip";
+    sfx.thwip();
     rt.zipTarget.copy(rt.aimPoint).addScaledVector(rt.aim, -1.2);
     rt.grounded = false;
   }
@@ -276,6 +401,8 @@ export function HeroController() {
   const gl = useThree((s) => s.gl);
   const nearCarRef = useRef(false);
   const fireCooldown = useRef(0);
+  const stepAcc = useRef(0);
+  useEffect(() => stopMix, []);
 
   useEffect(() => attachDesktopInput(gl.domElement, () => useGame.getState().phase === "play" && useWorld.getState().overlay === "none"), [gl]);
   useEffect(() => {
@@ -288,8 +415,21 @@ export function HeroController() {
     const game = useGame.getState();
     const camera = state.camera as PerspectiveCamera;
     const playing = game.phase === "play" && useWorld.getState().overlay === "none";
-    if (takeTap("slowmo")) game.toggleSlowmo();
-    rt.timeScale += ((game.slowmo ? 0.28 : 1) - rt.timeScale) * Math.min(1, rawDt * 6);
+    if (takeTap("slowmo")) {
+      game.toggleSlowmo();
+      slowmoAudio(!game.slowmo);
+    }
+    // Cinematics run in real time; the world crawls underneath.
+    rt.cine.cool = Math.max(0, rt.cine.cool - rawDt);
+    if (rt.cine.t < 1) {
+      rt.cine.t = Math.min(1, rt.cine.t + Math.min(rawDt, 0.05) / rt.cine.dur);
+      if (rt.cine.t >= 1) {
+        game.set({ cinematic: false });
+        if (!useGame.getState().slowmo) slowmoAudio(false);
+      }
+    }
+    const goalScale = rt.cine.t < 1 ? 0.18 : game.slowmo ? 0.28 : 1;
+    rt.timeScale += (goalScale - rt.timeScale) * Math.min(1, rawDt * 8);
     const dt = Math.min(rawDt, 0.05) * rt.timeScale;
     rt.clock += dt;
     const hero = game.hero;
@@ -322,11 +462,13 @@ export function HeroController() {
           heading(c.yaw + Math.PI / 2, v1);
           rt.pos.set(c.x + v1.x * 2, c.y, c.z + v1.z * 2);
           rt.vel.set(0, 0, 0);
+          sfx.door();
         } else if (near >= 0) {
           rt.car = near;
           cars[near].state = "player";
           rt.mode = "drive";
           rt.camYaw = cars[near].yaw;
+          sfx.door();
         }
       }
 
@@ -344,6 +486,8 @@ export function HeroController() {
         takeTap("alt");
       }
       rt.attackT += dt;
+      if (takeTap("stunt") && rt.mode !== "drive") signatureStunt(hero);
+      if (takeTap("horn") && rt.mode === "drive") sfx.horn();
 
       // --- movement ---
       switch (rt.mode) {
@@ -353,6 +497,7 @@ export function HeroController() {
           if (hero === "spiderman" && rt.mode === "air" && pad.jumpHeld && rt.vel.y < 4 && findAnchor(rt.anchor)) {
             rt.mode = "swing";
             rt.ropeLength = rt.pos.distanceTo(rt.anchor) * 0.92;
+            sfx.thwip();
           }
           moveAndCollide(dt, hero);
           break;
@@ -393,6 +538,8 @@ export function HeroController() {
       takeTap("alt");
       takeTap("car");
       takeTap("interact");
+      takeTap("stunt");
+      takeTap("horn");
     }
 
     rt.stunt.t = Math.min(1, rt.stunt.t + dt / rt.stunt.dur);
@@ -402,6 +549,28 @@ export function HeroController() {
     stepCars(dt, rt.pos, rt.mode === "drive" && playing ? { throttle: pad.move.y, steer: pad.move.x, brake: pad.jumpHeld } : null, (p, power) => explode(p, power));
     stepFx(dt);
     rt.speed = rt.vel.length();
+
+    // --- sound: footsteps, then the continuous mix ---
+    if (rt.mode === "ground" && playing) {
+      const h = Math.hypot(rt.vel.x, rt.vel.z);
+      stepAcc.current += h * dt;
+      const stride = hero === "ironman" ? 1.5 : hero === "human" ? (h < 4.5 ? 0.8 : 1.25) : 1.6;
+      if (stepAcc.current > stride) {
+        stepAcc.current = 0;
+        sfx.step(hero === "ironman");
+      }
+    }
+    const car = rt.mode === "drive" ? cars[rt.car] : null;
+    const honker = nearestCar(rt.pos, 45, new Set(rt.car >= 0 ? [rt.car] : []), ["drive"]);
+    updateMix({
+      thrust: fx.thrust,
+      driving: Boolean(car) && playing,
+      carSpeed: car?.speed ?? 0,
+      throttle: pad.move.y,
+      steer: pad.move.x,
+      dt: rawDt,
+      nearbyCar: honker >= 0 ? v2.set(cars[honker].x, cars[honker].y + 1, cars[honker].z) : null,
+    });
 
     // Share position with the portfolio HUD (labels, map, district loading).
     player.x = rt.pos.x;
@@ -444,6 +613,21 @@ function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero
     return;
   }
   camState.orbit = 0;
+  if (rt.cine.t < 1) {
+    // 360° slow-motion sweep around the hero, low and close, easing in and out.
+    const e = rt.cine.t < 0.5 ? 2 * rt.cine.t * rt.cine.t : 1 - (-2 * rt.cine.t + 2) ** 2 / 2;
+    const a = rt.cine.yaw0 + Math.PI * 2 * e;
+    const r = 4.6 - Math.sin(rt.cine.t * Math.PI) * 1.2;
+    target.copy(rt.pos).addScaledVector(UP, 1.1);
+    camPos.set(target.x + Math.sin(a) * r, target.y + 0.4 + Math.sin(rt.cine.t * Math.PI) * 0.8, target.z + Math.cos(a) * r);
+    camPos.y = Math.max(camPos.y, surfaceBelow(camPos.x, camPos.z, camPos.y) + 0.3);
+    camState.pos.lerp(camPos, 1 - Math.exp(-dt * 10));
+    camera.position.copy(camState.pos);
+    camera.lookAt(target);
+    camera.fov += (48 - camera.fov) * Math.min(1, dt * 4);
+    camera.updateProjectionMatrix();
+    return;
+  }
   // Auto-follow behind the direction of travel when the player isn't steering the camera.
   const moving = Math.hypot(rt.vel.x, rt.vel.z) > 6;
   if (rt.lookIdle > 1.2 && moving && (rt.mode === "swing" || rt.mode === "fly" || rt.mode === "drive" || rt.mode === "zip")) {
@@ -451,8 +635,9 @@ function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero
     const diff = Math.atan2(Math.sin(goal - rt.camYaw), Math.cos(goal - rt.camYaw));
     rt.camYaw += diff * Math.min(1, dt * 1.5);
   }
-  const dist = rt.mode === "drive" ? 8.5 : rt.mode === "fly" ? 6 + Math.min(6, speed * 0.06) : rt.mode === "swing" ? 7 : rt.mode === "wall" ? 6 : pad.sprint ? 5.2 : 4.4;
-  const shoulder = rt.mode === "fly" && speed > 30 ? 0 : rt.mode === "drive" ? 0 : 0.6;
+  const baseDist = rt.mode === "drive" ? 8.5 : rt.mode === "fly" ? 6 + Math.min(6, speed * 0.06) : rt.mode === "swing" ? 7 : rt.mode === "wall" ? 6 : pad.sprint ? 5.2 : 4.4;
+  const dist = baseDist * pad.zoom;
+  const shoulder = (rt.mode === "fly" && speed > 30 ? 0 : rt.mode === "drive" ? 0 : 0.6) * Math.min(1, pad.zoom);
   target.copy(rt.pos).addScaledVector(UP, rt.mode === "drive" ? 1.6 : 1.55);
   camR.set(Math.cos(rt.camYaw), 0, -Math.sin(rt.camYaw));
   target.addScaledVector(camR, shoulder);

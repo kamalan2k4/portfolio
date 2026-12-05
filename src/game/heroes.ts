@@ -1,13 +1,15 @@
 import { MIXAMO_PROFILE, type RigProfile } from "./rig/mixamoRig";
 import { SPIDER_PROFILE } from "./rig/profiles";
+import { HUMAN_FINGERS } from "./human/buildHuman";
 
-export type HeroId = "spiderman" | "ironman";
+export type HeroId = "spiderman" | "ironman" | "human";
 
 export type HeroDef = {
   id: HeroId;
   name: string;
   tagline: string;
   accent: string;
+  /** GLB url, or "procedural:human" for the hero built in code. */
   model: string;
   profile: RigProfile;
   height: number;
@@ -20,7 +22,9 @@ const COMMON: [string, string][] = [
   ["Mouse", "Look (click to lock the cursor)"],
   ["F", "Drive / leave a car"],
   ["E", "Open the nearby portfolio district"],
+  ["Q", "Signature stunt (cinematic slow-mo)"],
   ["V", "Slow motion"],
+  ["Wheel", "Zoom the camera"],
 ];
 
 export const HEROES: Record<HeroId, HeroDef> = {
@@ -46,6 +50,17 @@ export const HEROES: Record<HeroId, HeroDef> = {
     powers: ["Full flight with afterburner boost", "Repulsor blasts", "Unibeam", "Ram through anything: harder the faster you fly"],
     controls: [["Space / Ctrl", "Fly up / down (Space on the ground takes off)"], ["Shift", "Afterburner"], ["Click", "Repulsor blast"], ["Right-click", "Unibeam"], ...COMMON],
   },
+  human: {
+    id: "human",
+    name: "Kamalan",
+    tagline: "No powers. Just style, parkour and the fastest ride in the city.",
+    accent: "#38bdf8",
+    model: "procedural:human",
+    profile: { ...MIXAMO_PROFILE, fingers: HUMAN_FINGERS },
+    height: 1.78,
+    powers: ["Signature moves: the 'this' hand, hair flick, shades adjust", "Parkour vaults and dodge rolls", "Swagger walk, hands in pockets", "Steals the show behind any wheel"],
+    controls: [["Space", "Jump · vault"], ["Shift", "Sprint"], ["Click", "Signature move"], ["Right-click", "Dodge roll"], ...COMMON],
+  },
 };
 
-export const HERO_ORDER: HeroId[] = ["spiderman", "ironman"];
+export const HERO_ORDER: HeroId[] = ["spiderman", "ironman", "human"];

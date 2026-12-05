@@ -8,6 +8,7 @@ import { useHeroModel } from "./rig/model";
 import { bodyTargets, type BodyTargets } from "./rig/posing";
 import { aimArm, type SpiderPoseName, spiderTargets } from "./rig/spiderPoses";
 import { rt } from "./state";
+import { humanLayer, ROLL_KIND } from "./human/humanPoses";
 
 const damp = (c: number, t: number, rate: number, dt: number) => c + (t - c) * (1 - Math.exp(-rate * dt));
 
@@ -46,6 +47,8 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     root.current.position.copy(rt.pos);
     root.current.rotation.y = rt.yaw + Math.PI;
     pivot.current.position.y = model.feet * model.fit;
+    // A ground roll tucks low; a vault lifts the knees over.
+    if (hero.id === "human" && rt.stunt.t < 1 && rt.mode === "ground") pivot.current.position.y -= 0.5 * Math.sin(Math.PI * rt.stunt.t);
 
     const front: Vec3 = [-Math.sin(rt.yaw), 0, -Math.cos(rt.yaw)];
     const toChar = (x: number, y: number, z: number) => toCharacterSpace([x, y, z], [0, 1, 0], front);
@@ -53,6 +56,9 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     const speed = rt.vel.length();
 
     let targets: BodyTargets;
+    let head = { turn: 0, nod: 0, tilt: 0 };
+    const human = hero.id === "human";
+    const rolling = human && rt.attackKind === ROLL_KIND && rt.stunt.t < 1;
     let rate = 10;
     let pitch = 0;
     let roll = 0;
@@ -75,12 +81,17 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
       const input: Parameters<typeof spiderTargets>[0] = { weights: w, swingHand: "right" };
       if (rt.mode === "ground" || rt.mode === "drive") {
         const run = Math.min(1, hspeed / (hero.id === "ironman" ? 5 : 7));
-        gait.current += (hspeed * dt) / (hero.id === "ironman" ? 1.8 : 2.6);
+        gait.current += (hspeed * dt) / (hero.id === "ironman" ? 1.8 : human ? (hspeed < 4.5 ? 1.45 : 2.3) : 2.6);
         input.phase = gait.current;
         if (run > 0.05) w.run = run;
         if (rt.landing > 0) {
           w.land = Math.min(1, rt.landing * 1.6);
           w.run = 0;
+        }
+        if (rolling) {
+          w.tuck = 1;
+          w.run = 0;
+          rate = 16;
         }
       } else if (rt.mode === "swing") {
         w.swing = 1;
@@ -107,6 +118,13 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
         input.aimRight = toChar(rt.aimPoint.x - rt.pos.x, rt.aimPoint.y - shoulder, rt.aimPoint.z - rt.pos.z);
       }
       targets = spiderTargets(input, clock.elapsedTime);
+      if (human) {
+        // Swagger: hands in pockets while idle or strolling; signature moves on the right hand.
+        const pockets = rt.mode === "ground" && !rolling && rt.landing <= 0 ? Math.max(0, Math.min(1, (5 - hspeed) / 1.5)) : 0;
+        const layered = humanLayer(targets, pockets, rt.mode === "ground" || rt.mode === "drive" ? { kind: rt.attackKind, t: rt.attackT } : null);
+        targets = layered.targets;
+        head = layered.head;
+      }
     }
 
     // Whole-body stunts around the pelvis.
@@ -115,7 +133,8 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     let sz = 0;
     if (rt.stunt.t < 1) {
       const e = easeInOut(rt.stunt.t) * Math.PI * 2;
-      if (rt.stunt.kind === 0) sx = e;
+      if (rt.stunt.kind === 4) sx = 0; // vault: no flip
+      else if (rt.stunt.kind === 0) sx = e;
       else if (rt.stunt.kind === 1) sx = -e;
       else if (rt.stunt.kind === 2) sy = e;
       else sz = e;
@@ -126,7 +145,7 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     tilt.current.rotation.set(flight.current.pitch + sx, sy, flight.current.roll + sz, "YXZ");
 
     pose.current = dampTargets(pose.current, targets, dt, rate);
-    model.rig.apply(pose.current, { turn: 0, nod: hero.id === "ironman" && rt.mode === "fly" ? -flight.current.pitch * 0.5 : 0, tilt: 0 });
+    model.rig.apply(pose.current, { turn: head.turn, nod: hero.id === "ironman" && rt.mode === "fly" ? -flight.current.pitch * 0.5 : head.nod, tilt: head.tilt });
 
     // Publish hand/chest/thruster positions for effects.
     root.current.updateMatrixWorld(true);

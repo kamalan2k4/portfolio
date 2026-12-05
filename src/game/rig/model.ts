@@ -7,6 +7,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { HeroDef } from "../heroes";
 import { MixamoRig } from "./mixamoRig";
+import { buildHuman, type HumanBuild } from "../human/buildHuman";
 
 const cache = new Map<string, Promise<GLTF>>();
 
@@ -29,12 +30,34 @@ export type HeroModel = {
   pelvis: Vector3;
   /** Feet height below the pelvis at rest, in model units. */
   feet: number;
+  /** The procedural human (outfit switching), when this hero is built in code. */
+  human?: HumanBuild;
 };
+
+function fitModel(scene: Object3D, hero: HeroDef, human?: HumanBuild): HeroModel {
+  const rig = new MixamoRig(scene, hero.profile);
+  const top = rig.restPosition("HeadTop_End");
+  const feet = Math.min(rig.restPosition("LeftToeBase").y, rig.restPosition("RightToeBase").y);
+  const fit = hero.height / Math.max(1e-6, (top.y - feet) * 1.04);
+  const pelvis = rig.restPosition("Hips");
+  return { scene, rig, fit, pelvis, feet: pelvis.y - feet, human };
+}
 
 /** Loads (once) and clones the hero's rigged model, normalised to the hero's height. */
 export function useHeroModel(hero: HeroDef): HeroModel | null {
   const [model, setModel] = useState<HeroModel | null>(null);
   useEffect(() => {
+    if (hero.model === "procedural:human") {
+      // Built in code; resolved on a microtask like a loaded model.
+      let alive = true;
+      const human = buildHuman();
+      void Promise.resolve().then(() => alive && setModel(fitModel(human.scene, hero, human)));
+      return () => {
+        alive = false;
+        human.dispose();
+        setModel(null);
+      };
+    }
     let alive = true;
     let scene: Object3D | null = null;
     loadGltf(hero.model)
@@ -44,12 +67,7 @@ export function useHeroModel(hero: HeroDef): HeroModel | null {
         scene.traverse((o) => {
           o.frustumCulled = false;
         });
-        const rig = new MixamoRig(scene, hero.profile);
-        const top = rig.restPosition("HeadTop_End");
-        const feet = Math.min(rig.restPosition("LeftToeBase").y, rig.restPosition("RightToeBase").y);
-        const fit = hero.height / Math.max(1e-6, (top.y - feet) * 1.04);
-        const pelvis = rig.restPosition("Hips");
-        setModel({ scene, rig, fit, pelvis, feet: pelvis.y - feet });
+        setModel(fitModel(scene, hero));
       })
       .catch((e) => console.error(`hero model failed: ${hero.model}`, e));
     return () => {

@@ -10,6 +10,8 @@ type GameState = {
   hero: HeroId;
   phase: Phase;
   slowmo: boolean;
+  /** A cinematic slow-motion orbit is playing (letterbox bars). */
+  cinematic: boolean;
   locked: boolean;
   /** UI-visible mirrors of runtime state; updated only when they change. */
   mode: Mode;
@@ -25,6 +27,7 @@ export const useGame = create<GameState>()((set) => ({
   hero: "spiderman",
   phase: "select",
   slowmo: false,
+  cinematic: false,
   locked: false,
   mode: "ground",
   nearby: null,
@@ -61,6 +64,8 @@ export const rt = {
   lookIdle: 0,
   shake: 0,
   timeScale: 1,
+  /** Cinematic: progress 0..1 (real time), the orbit's start angle, and the cooldown before the next. */
+  cine: { t: 1, dur: 2.2, yaw0: 0, cool: 0 },
   /** Car being driven, when mode is "drive". */
   car: -1,
   speed: 0,
@@ -81,4 +86,6 @@ export function resetRuntime(x = 0, z = 10) {
   rt.camPitch = -0.12;
   rt.shake = 0;
   rt.car = -1;
+  rt.cine.t = 1;
+  rt.cine.cool = 0;
 }

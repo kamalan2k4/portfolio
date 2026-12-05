@@ -12,6 +12,8 @@ import { BLOCK_X, BLOCK_Z, blockKind, ISLAND_X, ISLAND_Z, NX, NZ, PITCH_X, PITCH
 import { HEROES } from "../heroes";
 import { rt, useGame } from "../state";
 import { TouchControls } from "./TouchControls";
+import { SoundToggle } from "@/components/sound/SoundToggle";
+import { sfx } from "@/lib/sound";
 
 const btn = "btn btn-ghost min-h-11 gap-2 bg-black/50 px-3 backdrop-blur-md sm:px-4";
 
@@ -21,11 +23,19 @@ export function GameHud({ touch, onExit, onSwitchHero, teleport }: { touch: bool
   const overlay = useWorld((s) => s.overlay);
   const hero = HEROES[heroId];
   const open = useWorld((s) => s.openOverlay);
+  const lastOverlay = useRef(overlay);
+  useEffect(() => {
+    if (overlay === lastOverlay.current) return;
+    if (overlay === "none") sfx.close();
+    else sfx.open();
+    lastOverlay.current = overlay;
+  }, [overlay]);
   if (phase !== "play") return phase === "intro" ? <Intro name={hero.name} accent={hero.accent} tagline={hero.tagline} /> : null;
   return (
     <>
       <SpeedLines />
       <SlowMo />
+      <Cinematic />
       {touch && overlay === "none" && <TouchControls hero={heroId} />}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:p-4">
         <div className="pointer-events-auto flex items-center gap-2">
@@ -43,6 +53,7 @@ export function GameHud({ touch, onExit, onSwitchHero, teleport }: { touch: bool
           <button type="button" className={btn} onClick={() => open("nova")}>
             NOVA
           </button>
+          <SoundToggle className={`${btn} w-11 justify-center px-0`} />
           <button type="button" className={`${btn} hidden sm:inline-flex`} onClick={() => open("help")}>
             ?<span className="sr-only">Controls help</span>
           </button>
@@ -147,6 +158,17 @@ function SpeedLines() {
       className="pointer-events-none absolute inset-0 opacity-0 motion-reduce:hidden"
       style={{ background: "repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,0.18) 0deg 0.6deg, transparent 0.6deg 7deg)", maskImage: "radial-gradient(circle at center, transparent 32%, black 78%)", WebkitMaskImage: "radial-gradient(circle at center, transparent 32%, black 78%)" }}
     />
+  );
+}
+
+/** Letterbox bars during a slow-motion orbit (gameplay cinematics). */
+function Cinematic() {
+  const on = useGame((s) => s.cinematic);
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div className={`absolute inset-x-0 top-0 h-[11vh] bg-black transition-transform duration-500 ease-out ${on ? "translate-y-0" : "-translate-y-full"}`} />
+      <div className={`absolute inset-x-0 bottom-0 h-[11vh] bg-black transition-transform duration-500 ease-out ${on ? "translate-y-0" : "translate-y-full"}`} />
+    </div>
   );
 }
 

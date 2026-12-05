@@ -12,7 +12,9 @@ export const pad = {
   down: false,
   fireHeld: false,
   altHeld: false,
-  taps: { jump: 0, fire: 0, alt: 0, car: 0, interact: 0, slowmo: 0 },
+  /** Chase-camera distance multiplier (mouse wheel). */
+  zoom: 1,
+  taps: { jump: 0, fire: 0, alt: 0, car: 0, interact: 0, slowmo: 0, stunt: 0, horn: 0 },
 };
 
 export type Tap = keyof typeof pad.taps;
@@ -25,7 +27,7 @@ export const takeTap = (k: Tap) => {
 const keys = new Set<string>();
 
 /** Keys the game owns while playing: their browser defaults (scroll, selection, button activation) are cancelled. */
-const GAME_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight", "ControlLeft", "KeyC", "KeyF", "KeyE", "KeyV", "KeyJ", "KeyK", "Enter"]);
+const GAME_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight", "ControlLeft", "KeyC", "KeyF", "KeyE", "KeyV", "KeyJ", "KeyK", "KeyQ", "KeyH", "Enter"]);
 
 function syncMove() {
   const f = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
@@ -60,6 +62,8 @@ export function attachDesktopInput(canvas: HTMLElement, enabled: () => boolean) 
     if (e.code === "KeyF") pad.taps.car++;
     if (e.code === "KeyE") pad.taps.interact++;
     if (e.code === "KeyV") pad.taps.slowmo++;
+    if (e.code === "KeyQ") pad.taps.stunt++;
+    if (e.code === "KeyH") pad.taps.horn++;
     if (e.code === "KeyJ") pad.taps.fire++;
     if (e.code === "KeyK") pad.taps.alt++;
     syncMove();
@@ -103,6 +107,13 @@ export function attachDesktopInput(canvas: HTMLElement, enabled: () => boolean) 
     }
   };
   const ctx = (e: Event) => e.preventDefault();
+  // Wheel zooms the chase camera (and never scrolls the page behind the game).
+  const wheel = (e: WheelEvent) => {
+    if (!enabled()) return;
+    e.preventDefault();
+    pad.zoom = Math.max(0.35, Math.min(2, pad.zoom * Math.exp(e.deltaY * 0.001)));
+  };
+  canvas.addEventListener("wheel", wheel, { passive: false });
   // Capture phase: the game sees its keys before anything else on the page.
   window.addEventListener("keydown", down, { capture: true });
   window.addEventListener("keyup", up, { capture: true });
@@ -110,6 +121,7 @@ export function attachDesktopInput(canvas: HTMLElement, enabled: () => boolean) 
   canvas.addEventListener("mousedown", mdown);
   window.addEventListener("mouseup", mup);
   window.addEventListener("mousemove", move);
+  const offWheel = () => canvas.removeEventListener("wheel", wheel);
   canvas.addEventListener("contextmenu", ctx);
   return () => {
     window.removeEventListener("keydown", down, { capture: true });
@@ -119,6 +131,7 @@ export function attachDesktopInput(canvas: HTMLElement, enabled: () => boolean) 
     window.removeEventListener("mouseup", mup);
     window.removeEventListener("mousemove", move);
     canvas.removeEventListener("contextmenu", ctx);
+    offWheel();
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     blur();
   };

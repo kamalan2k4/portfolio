@@ -5,6 +5,7 @@
 import { Vector3 } from "three";
 import { surfaceBelow } from "./city/layout";
 import { rt } from "./state";
+import { at, sfx } from "./audio";
 
 /** Body points published by the avatar every frame (world space). */
 export const body = {
@@ -54,6 +55,16 @@ export function explode(pos: Vector3, power = 1) {
     s.vel.set((Math.random() - 0.5) * 18, 4 + Math.random() * 14, (Math.random() - 0.5) * 18).multiplyScalar(0.5 + power * 0.6);
     s.life = 1.2 + Math.random() * 1.2;
     s.spin = Math.random() * 10;
+  }
+  // Sparks for small hits; a real blast (metal and glass) for big ones.
+  const where = at(pos, 70);
+  if (power < 0.3) sfx.sparks(where);
+  else {
+    sfx.explosion(power, where);
+    if (power >= 0.8) {
+      sfx.crunch(where);
+      sfx.glass(where);
+    }
   }
   // Camera shake falls off with distance from the hero.
   rt.shake = Math.max(rt.shake, power * 0.8 * Math.max(0, 1 - pos.distanceTo(rt.pos) / 80));

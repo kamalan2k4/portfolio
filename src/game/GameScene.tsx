@@ -14,7 +14,7 @@ import { AviationLights, NeonSigns } from "./city/Signage";
 import { TimesSquare } from "./city/TimesSquare";
 import { Effects } from "./Effects";
 import { HeroAvatar } from "./HeroAvatar";
-import { HeroController } from "./HeroController";
+import { HeroController, setReducedMotion } from "./HeroController";
 import { HEROES } from "./heroes";
 import { useEnvironment } from "./rig/model";
 import { useGame } from "./state";
@@ -56,6 +56,7 @@ export default function GameScene({ quality, reducedMotion, onReady, onContextLo
   const heroId = useGame((s) => s.hero);
   const hero = HEROES[heroId];
   const animate = !reducedMotion;
+  useEffect(() => setReducedMotion(reducedMotion), [reducedMotion]);
   const moon = MOON_DIR.clone().multiplyScalar(200);
   return (
     <Canvas

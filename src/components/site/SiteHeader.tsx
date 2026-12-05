@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { profile } from "@/content/profile";
+import { SoundToggle } from "@/components/sound/SoundToggle";
 import { NavLinks } from "./NavLinks";
 
 export function SiteHeader() {
@@ -17,6 +18,8 @@ export function SiteHeader() {
           <NavLinks className="flex items-center gap-1" />
         </nav>
 
+        <div className="flex items-center gap-2">
+        <SoundToggle className="btn btn-ghost h-10 w-10 p-0" />
         {/* No-JS friendly mobile menu */}
         <details className="group relative lg:hidden">
           <summary className="btn btn-ghost list-none cursor-pointer [&::-webkit-details-marker]:hidden" aria-label="Open menu">
@@ -26,6 +29,7 @@ export function SiteHeader() {
             <NavLinks className="flex flex-col" />
           </nav>
         </details>
+        </div>
       </div>
     </header>
   );
