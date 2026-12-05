@@ -1,7 +1,7 @@
 // Aerial establishing shots of the city (dev inspection).
-// Usage: node scripts/game-aerial.mjs <baseUrl> <outDir>
+// Usage: node scripts/game-aerial.mjs <baseUrl> <outDir> [city|landmarks]
 import { chromium } from "@playwright/test";
-const [base, out] = process.argv.slice(2);
+const [base, out, set = "city"] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 await page.goto(base + "/", { waitUntil: "networkidle" });
@@ -11,11 +11,20 @@ await page.getByRole("radio", { name: /Iron Man/ }).click();
 await page.waitForTimeout(2500);
 await page.getByRole("button", { name: /^Play as/ }).click();
 await page.waitForTimeout(3200);
-const shots = [
+const LANDMARK_SHOTS = [
+  ["ts_spawn", [0, 7, 22], 0, 0.14],
+  ["stark", [84, 168, -18], 0, -0.12],
+  ["chrysler", [168, 190, 30], 0, -0.06],
+  ["empire", [0, 205, 200], 0, 0],
+  ["downtown", [-84, 120, 430], 0, 0.06],
+  ["fountain", [0, 13, -205], 0, -0.3],
+];
+const CITY_SHOTS = [
   ["aerial_south", [0, 170, 420], Math.PI * 0, -0.42],
   ["aerial_park", [-30, 120, -60], Math.PI * 0, -0.5],
   ["street_level", [42, 6, 60], 0, -0.02],
 ];
+const shots = set === "landmarks" ? LANDMARK_SHOTS : CITY_SHOTS;
 for (const [name, [x, y, z], yaw, pitch] of shots) {
   await page.evaluate(([x, y, z, yaw, pitch]) => {
     const r = window.__hero.rt;

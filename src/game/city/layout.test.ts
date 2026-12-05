@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import { destinations } from "@/content/destinations";
 import { cityPlacement } from "./CityDistricts";
-import { avenueLines, BLOCK_X, BLOCK_Z, blockKind, buildings, collide, ISLAND_X, ISLAND_Z, LANDMARKS, nearbyBuildings, parkingSpots, raycastBuildings, streetLines, surfaceBelow, waterTowers } from "./layout";
+import { avenueLines, BLOCK_X, BLOCK_Z, blockKind, buildings, collide, ISLAND_X, ISLAND_Z, LANDMARK_TIERS, LANDMARKS, nearbyBuildings, parkingSpots, raycastBuildings, squareFronts, streetLines, surfaceBelow, TS_TOWER, waterTowers } from "./layout";
 import { cars, hitCars, hitCarsAlong, lanesInRoads, TRAFFIC_COUNT, wreck } from "../vehicles";
 
 const inside = (x: number, z: number) => buildings.some((b) => b.bottom === 0 && x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ);
@@ -27,6 +27,20 @@ describe("Manhattan layout", () => {
     expect(blockKind(0, -1)).toBe("square");
     expect(inside(0, -46)).toBe(false);
     expect(inside(0, -230)).toBe(false);
+  });
+
+  it("gives sculpted landmarks collision-only tiers and lines Times Square with LED facades", () => {
+    expect(buildings.filter((b) => b.landmark === "flatiron").every((b) => b.hidden)).toBe(true);
+    expect(buildings.filter((b) => b.landmark === "wtc" && b.hidden).length).toBe(LANDMARK_TIERS.wtc.length - 1);
+    // Stark's deck and helipad are landable.
+    const pad = buildings.find((b) => b.landmark === "stark" && b.top === 155.2)!;
+    expect(surfaceBelow((pad.minX + pad.maxX) / 2, (pad.minZ + pad.maxZ) / 2, 160)).toBe(155.2);
+    // The screen tower stands at the square's north end, clear of the Nexus viewpoint and the steps.
+    expect(buildings).toContain(TS_TOWER);
+    expect(blockKind(0, -1)).toBe("square");
+    expect(TS_TOWER.maxZ).toBeLessThan(cityPlacement("nexus").viewpoint[1] - 10);
+    expect(squareFronts.length).toBeGreaterThan(8);
+    expect(new Set(squareFronts.map((f) => f.face)).size).toBe(4);
   });
 
   it("keeps every district viewpoint walkable and outside its landmark", () => {

@@ -9,7 +9,9 @@ import { Buildings } from "./city/Buildings";
 import { Ground, Harbor, ParkTrees, Seawall, StreetLights, SubwayEntrances, TrafficLights, WaterTowers } from "./city/Ground";
 import { NightSky } from "./city/NightSky";
 import { MOON_DIR, NIGHT } from "./city/palette";
-import { AviationLights, NeonSigns, PortfolioBillboards } from "./city/Signage";
+import { Landmarks } from "./city/Landmarks";
+import { AviationLights, NeonSigns } from "./city/Signage";
+import { TimesSquare } from "./city/TimesSquare";
 import { Effects } from "./Effects";
 import { HeroAvatar } from "./HeroAvatar";
 import { HeroController } from "./HeroController";
@@ -85,7 +87,8 @@ export default function GameScene({ quality, reducedMotion, onReady, onContextLo
         <WaterTowers />
         <ParkTrees />
         <NeonSigns animate={animate} />
-        <PortfolioBillboards />
+        <TimesSquare />
+        <Landmarks />
         <AviationLights />
         <CityDistricts />
         <Traffic />

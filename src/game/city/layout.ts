@@ -20,7 +20,8 @@ export const SKY_LIMIT = 560; // flyers stay inside this radius
 
 export type Vec2 = [number, number];
 export type Box = { minX: number; maxX: number; minZ: number; maxZ: number; bottom: number; top: number };
-export type Building = Box & { tint: number; lit: number; seed: number; landmark?: LandmarkId };
+/** `hidden`: collision only (a sculpted mesh draws it). */
+export type Building = Box & { tint: number; lit: number; seed: number; landmark?: LandmarkId; hidden?: boolean };
 
 // ---------- deterministic randomness ----------
 export function mulberry32(seed: number) {
@@ -92,48 +93,70 @@ export function districtSite(id: DistrictId): { position: Vec2; viewpoint: Vec2 
   return front(lm.block);
 }
 
-// ---------- landmark massing (collision; Stage 3 sculpts the visuals on top) ----------
-type Tier = [w: number, d: number, bottom: number, top: number, dz?: number];
-const LANDMARK_TIERS: Record<LandmarkId, Tier[]> = {
-  // Curved tower with a wide crown: modelled as stacked boxes for collision.
+// ---------- landmark massing ----------
+/**
+ * Each landmark is a stack of boxes used for collision and rooftops. Visible tiers are drawn by the
+ * instanced city; `ghost` tiers are collision only, under a sculpted mesh (Landmarks.tsx).
+ */
+type Tier = { w: number; d: number; y0: number; y1: number; dx?: number; dz?: number; ghost?: boolean };
+const LANDMARK_TINT: Record<LandmarkId, number> = { stark: 8, empire: 3, chrysler: 2, flatiron: 3, wtc: 6, studio: 1 };
+export const LANDMARK_TIERS: Record<LandmarkId, Tier[]> = {
+  // Dark finned shaft, a cantilevered deck with a helipad, and a leaning glass crown.
   stark: [
-    [26, 20, 0, 150, -2],
-    [30, 24, 150, 178, -2],
-    [14, 12, 178, 196, -2],
+    { w: 26, d: 20, y0: 0, y1: 150, dz: -2 },
+    { w: 34, d: 28, y0: 150, y1: 154, ghost: true },
+    { w: 14, d: 14, y0: 154, y1: 155.2, dx: 13, dz: 6, ghost: true },
+    { w: 16, d: 14, y0: 154, y1: 192, dz: -6, ghost: true },
   ],
+  // Limestone setbacks; the lit mast is sculpted.
   empire: [
-    [56, 22, 0, 22, -3],
-    [36, 18, 22, 110, -3],
-    [26, 14, 110, 160, -3],
-    [16, 10, 160, 186, -3],
-    [8, 6, 186, 200, -3],
+    { w: 56, d: 22, y0: 0, y1: 22, dz: -3 },
+    { w: 36, d: 18, y0: 22, y1: 110, dz: -3 },
+    { w: 26, d: 14, y0: 110, y1: 160, dz: -3 },
+    { w: 16, d: 10, y0: 160, y1: 186, dz: -3 },
+    { w: 8, d: 6, y0: 186, y1: 200, dz: -3 },
+    { w: 4, d: 4, y0: 200, y1: 226, dz: -3, ghost: true },
   ],
+  // Brick tiers under a stainless terraced crown and needle.
   chrysler: [
-    [40, 22, 0, 30, -2],
-    [24, 18, 30, 140, -2],
-    [14, 12, 140, 168, -2],
+    { w: 40, d: 22, y0: 0, y1: 30, dz: -2 },
+    { w: 24, d: 18, y0: 30, y1: 140, dz: -2 },
+    { w: 14, d: 12, y0: 140, y1: 168, dz: -2 },
+    { w: 12, d: 12, y0: 168, y1: 198, dz: -2, ghost: true },
   ],
+  // A triangular wedge, prow to the north (three boxes approximate it).
   flatiron: [
-    [40, 18, 0, 70, -3],
+    { w: 37, d: 9, y0: 0, y1: 70, dz: 7.5, ghost: true },
+    { w: 24, d: 9, y0: 0, y1: 70, dz: -1.5, ghost: true },
+    { w: 11, d: 9, y0: 0, y1: 70, dz: -10.5, ghost: true },
   ],
+  // Cube base, then a tapering twisted shaft, parapet and spire.
   wtc: [
-    [34, 22, 0, 230, -2],
+    { w: 28, d: 28, y0: 0, y1: 20, dz: -2 },
+    { w: 28, d: 28, y0: 20, y1: 90, dz: -2, ghost: true },
+    { w: 24, d: 24, y0: 90, y1: 160, dz: -2, ghost: true },
+    { w: 20, d: 20, y0: 160, y1: 230, dz: -2, ghost: true },
+    { w: 14, d: 14, y0: 230, y1: 236, dz: -2, ghost: true },
   ],
-  studio: [
-    [40, 16, 0, 14, -4],
-  ],
+  // A Brooklyn brick warehouse with a sawtooth roof.
+  studio: [{ w: 40, d: 16, y0: 0, y1: 14, dz: -4 }],
 };
 
 function landmarkBuildings(): Building[] {
   const out: Building[] = [];
   for (const [id, l] of Object.entries(LANDMARKS) as [LandmarkId, { block: Vec2 }][]) {
     const [cx, cz] = blockCenter(...l.block);
-    LANDMARK_TIERS[id].forEach(([w, d, bottom, top, dz = 0], k) => {
-      out.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz + dz - d / 2, maxZ: cz + dz + d / 2, bottom, top, tint: id === "studio" ? 1 : 6, lit: 0.55, seed: 9000 + k * 13 + id.length * 101, landmark: id });
+    LANDMARK_TIERS[id].forEach(({ w, d, y0, y1, dx = 0, dz = 0, ghost }, k) => {
+      const x = cx + dx;
+      const z = cz + dz;
+      out.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, bottom: y0, top: y1, tint: LANDMARK_TINT[id], lit: 0.55, seed: 9000 + k * 13 + id.length * 101, landmark: id, hidden: ghost });
     });
   }
   return out;
 }
+
+/** The slim screen tower at the north end of Times Square (its south face carries the big screen). */
+export const TS_TOWER: Building = { minX: -11, maxX: 11, minZ: -62.5, maxZ: -57.5, bottom: 0, top: 66, tint: 8, lit: 0.3, seed: 4242 };
 
 // ---------- city blocks ----------
 /** Skyline height envelope: midtown and downtown peaks, low near the park and the shore. */
@@ -197,7 +220,42 @@ function cityBuildings(): Building[] {
   return out;
 }
 
-export const buildings: Building[] = [...cityBuildings(), ...landmarkBuildings()];
+export const buildings: Building[] = [...cityBuildings(), ...landmarkBuildings(), TS_TOWER];
+
+// ---------- building faces ----------
+/** Face 0: +X, 1: -X, 2: +Z (south), 3: -Z (north). */
+export type FaceId = 0 | 1 | 2 | 3;
+export type Face = { x: number; y: number; z: number; rot: number; w: number; h: number };
+export const faceWidth = (b: Box, face: FaceId) => (face < 2 ? b.maxZ - b.minZ : b.maxX - b.minX);
+
+/** A point on one face of a box, pushed `out` metres off the wall, `along` metres sideways. */
+export function onFace(b: Box, face: FaceId, y: number, w: number, h: number, out = 0.12, along = 0): Face {
+  const cx = (b.minX + b.maxX) / 2;
+  const cz = (b.minZ + b.maxZ) / 2;
+  switch (face) {
+    case 0:
+      return { x: b.maxX + out, y, z: cz - along, rot: Math.PI / 2, w, h };
+    case 1:
+      return { x: b.minX - out, y, z: cz + along, rot: -Math.PI / 2, w, h };
+    case 2:
+      return { x: cx + along, y, z: b.maxZ + out, rot: 0, w, h };
+    default:
+      return { x: cx - along, y, z: b.minZ - out, rot: Math.PI, w, h };
+  }
+}
+
+/** Street-level facades that face Times Square: the LED canyon. */
+export const squareFronts: { b: Building; face: FaceId }[] = buildings.flatMap((b): { b: Building; face: FaceId }[] => {
+  if (b.bottom > 0 || b.landmark || b === TS_TOWER || b.top < 16) return [];
+  const [i, j] = blockAt((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2);
+  const edgeX = BLOCK_X / 2 - 2;
+  const edgeZ = BLOCK_Z / 2 - 2;
+  if (i === -1 && (j === -1 || j === 0) && b.maxX > blockCenter(i, j)[0] + edgeX) return [{ b, face: 0 as const }];
+  if (i === 1 && (j === -1 || j === 0) && b.minX < blockCenter(i, j)[0] - edgeX) return [{ b, face: 1 as const }];
+  if (i === 0 && j === -2 && b.maxZ > blockCenter(i, j)[1] + edgeZ) return [{ b, face: 2 as const }];
+  if (i === 0 && j === 1 && b.minZ < blockCenter(i, j)[1] - edgeZ) return [{ b, face: 3 as const }];
+  return [];
+});
 
 /** Everything solid. */
 const solids: Box[] = buildings;

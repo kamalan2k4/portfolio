@@ -65,7 +65,10 @@ export function Ground() {
               // Times Square: dark pedestrian paving (the LED walls light it) and glowing red steps at the north end.
               vec2 tile = fract(vXZ / 2.5);
               col = vec3(0.15, 0.14, 0.16) + grain - 0.05 * max(aa(tile.x, 0.03), aa(tile.y, 0.03));
-              float steps = step(square.y + 4.0, vXZ.y) * step(vXZ.y, square.y + 12.0) * step(abs(vXZ.x), 9.0);
+              // LED spill from the canyon walls and the screen tower.
+              col += mix(vec3(0.22, 0.05, 0.18), vec3(0.05, 0.14, 0.26), step(0.0, vXZ.x)) * exp(-(square.z - abs(vXZ.x)) / 6.0);
+              col += vec3(0.24, 0.18, 0.08) * exp(-max(vXZ.y - square.y - 6.0, 0.0) / 9.0) * smoothstep(16.0, 8.0, abs(vXZ.x));
+              float steps = step(square.y + 9.0, vXZ.y) * step(vXZ.y, square.y + 17.0) * step(abs(vXZ.x), 9.0);
               col = mix(col, vec3(0.9, 0.08, 0.12) * (0.75 + 0.5 * step(0.5, fract(vXZ.y))), steps);
             } else if (inX && inZ) {
               int idx = int((bi.x + ${NX}.0) * ${ROWS}.0 + (bi.y + ${NZ}.0));
