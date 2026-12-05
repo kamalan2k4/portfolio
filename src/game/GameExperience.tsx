@@ -14,6 +14,7 @@ import { resetRuntime, rt, useGame } from "./state";
 import { cars } from "./vehicles";
 import DimensionalFall from "@/experience/DimensionalFall";
 import { opening, startLanding } from "./landing";
+import { offerIdentity, openSuitSelector } from "./suits";
 
 const QUALITY: Record<Capability["level"], GameQuality> = {
   high: { dpr: [1, 1.75], antialias: true, texScale: 1, bloom: true },
@@ -45,6 +46,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
       phase: story ? (capability.reducedMotion ? "play" : "fall") : "select",
       hero: story ? "human" : useGame.getState().hero,
       welcome: story && capability.reducedMotion ? 2 : 0,
+      suitUi: "none",
       slowmo: false,
       mode: "ground",
       nearby: null,
@@ -62,6 +64,16 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
       useWorld.setState(useWorld.getInitialState());
     };
   }, [capability, entry]);
+
+  // Reduced motion skips the opening: offer the identity choice once the welcome has been read.
+  useEffect(() => {
+    if (entry !== "universe" || !capability.reducedMotion) return;
+    const id = setTimeout(() => {
+      useGame.getState().set({ welcome: 0 });
+      offerIdentity();
+    }, 3500);
+    return () => clearTimeout(id);
+  }, [entry, capability]);
 
   // The fall ends (or is skipped) → once the city is ready, the arrival begins.
   useEffect(() => {
@@ -115,6 +127,11 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || useGame.getState().phase !== "play") return;
       const w = useWorld.getState();
       if (w.overlay !== "none") return;
+      if (e.code === "KeyT") {
+        if (useGame.getState().suitUi === "none") openSuitSelector();
+        return;
+      }
+      if (useGame.getState().suitUi !== "none") return;
       if (e.code === "KeyM") w.openOverlay("map");
       else if (e.code === "KeyN") {
         e.preventDefault();
@@ -128,9 +145,16 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
         if (document.pointerLockElement) document.exitPointerLock();
       }
     });
+    const unsubSuit = useGame.subscribe((s, prev) => {
+      if (s.suitUi !== "none" && prev.suitUi === "none") {
+        resetPad();
+        if (document.pointerLockElement) document.exitPointerLock();
+      }
+    });
     return () => {
       window.removeEventListener("keydown", down);
       unsub();
+      unsubSuit();
     };
   }, []);
 
@@ -151,7 +175,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
         onContextLost={() => setContextLost(true)}
       />
       {phase === "select" && <CharacterSelect ready={ready} touch={touch} onPlay={play} onExit={onExit} />}
-      <GameHud touch={touch} onExit={onExit} onSwitchHero={() => useGame.getState().setPhase("select")} teleport={teleport} />
+      <GameHud touch={touch} onExit={onExit} teleport={teleport} />
       {phase === "fall" && !fallDone && <DimensionalFall dpr={QUALITY[capability.level].dpr} onDone={() => setFallDone(true)} />}
       {!ready && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black" role="status">

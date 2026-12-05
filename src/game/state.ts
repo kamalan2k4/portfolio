@@ -22,6 +22,10 @@ type GameState = {
   vehicle: "car" | "bike" | null;
   /** Arrival banner: 0 hidden, 1 "WELCOME TO MY WORLD", 2 with "Explore it your way". */
   welcome: 0 | 1 | 2;
+  /** Identity UI: the first "who will you be" choice, or the holographic suit selector (T). */
+  suitUi: "none" | "choice" | "selector";
+  /** The suit highlighted in the selector (projected as a hologram). */
+  suitFocus: HeroId;
   setHero: (h: HeroId) => void;
   setPhase: (p: Phase) => void;
   toggleSlowmo: () => void;
@@ -39,6 +43,8 @@ export const useGame = create<GameState>()((set) => ({
   nearCar: false,
   vehicle: null,
   welcome: 0,
+  suitUi: "none",
+  suitFocus: "ironman",
   setHero: (hero) => set({ hero }),
   setPhase: (phase) => set({ phase }),
   toggleSlowmo: () => set((s) => ({ slowmo: !s.slowmo })),

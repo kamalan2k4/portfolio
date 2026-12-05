@@ -15,6 +15,7 @@ import { rt, useGame } from "./state";
 import { cars, heading, hitCars, hitCarsAlong, isBike, nearestCar, park, stepCars } from "./vehicles";
 import { destinations } from "@/content/destinations";
 import { landingCamera, stepLanding } from "./landing";
+import { stepSuitSwap, suitSwap } from "./suits";
 
 const UP = new Vector3(0, 1, 0);
 const v1 = new Vector3();
@@ -405,7 +406,7 @@ export function HeroController() {
   const stepAcc = useRef(0);
   useEffect(() => stopMix, []);
 
-  useEffect(() => attachDesktopInput(gl.domElement, () => useGame.getState().phase === "play" && useWorld.getState().overlay === "none"), [gl]);
+  useEffect(() => attachDesktopInput(gl.domElement, () => useGame.getState().phase === "play" && useGame.getState().suitUi === "none" && useWorld.getState().overlay === "none"), [gl]);
   useEffect(() => {
     const onLock = () => useGame.getState().set({ locked: document.pointerLockElement === gl.domElement });
     document.addEventListener("pointerlockchange", onLock);
@@ -415,7 +416,8 @@ export function HeroController() {
   useFrame((state, rawDt) => {
     const game = useGame.getState();
     const camera = state.camera as PerspectiveCamera;
-    const playing = game.phase === "play" && useWorld.getState().overlay === "none";
+    const playing = game.phase === "play" && game.suitUi === "none" && !suitSwap.active && useWorld.getState().overlay === "none";
+    stepSuitSwap(Math.min(rawDt, 0.05));
     if (takeTap("slowmo")) {
       game.toggleSlowmo();
       slowmoAudio(!game.slowmo);
@@ -595,7 +597,7 @@ export function HeroController() {
     if (rt.mode !== game.mode) game.set({ mode: rt.mode });
 
     // --- cinematic camera ---
-    updateCamera(camera, rawDt, game.phase, hero);
+    updateCamera(camera, rawDt, game.phase, hero, game.suitUi === "selector");
     if (playing) updateAim(camera);
   });
 
@@ -604,7 +606,7 @@ export function HeroController() {
 
 const camState = { pos: new Vector3(0, 6, 30), fov: 62, roll: 0, orbit: 0 };
 
-function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero: HeroId) {
+function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero: HeroId, selecting = false) {
   const speed = rt.vel.length();
   if (phase !== "play" && phase !== "landing") {
     // Showcase / intro: slow orbit around the hero, low and heroic.
@@ -620,6 +622,23 @@ function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero
     return;
   }
   camState.orbit = 0;
+  if (selecting || suitSwap.active) {
+    // The suit selector: in front of the hero, the suit hologram at his right (screen left of the panel).
+    const fx = -Math.sin(rt.yaw);
+    const fz = -Math.cos(rt.yaw);
+    const rx = Math.cos(rt.yaw);
+    const rz = -Math.sin(rt.yaw);
+    const side = selecting ? 1 : 0;
+    // Hero and hologram (2.1 m to his right) both sit left of centre, clear of the panel.
+    target.set(rt.pos.x + rx * 0.25 * side, rt.pos.y + 1.1, rt.pos.z + rz * 0.25 * side);
+    camPos.set(rt.pos.x + rx * 1.05 * side + fx * (selecting ? 5.6 : 3.6), rt.pos.y + 1.4, rt.pos.z + rz * 1.05 * side + fz * (selecting ? 5.6 : 3.6));
+    camState.pos.lerp(camPos, 1 - Math.exp(-dt * 4));
+    camera.position.copy(camState.pos);
+    camera.lookAt(target);
+    camera.fov += (46 - camera.fov) * Math.min(1, dt * 4);
+    camera.updateProjectionMatrix();
+    return;
+  }
   if (phase === "landing") {
     const { fov, rate } = landingCamera(camPos, target);
     camState.pos.lerp(camPos, 1 - Math.exp(-dt * rate));

@@ -68,7 +68,13 @@ Every cinematic state:
 
 ## Milestones (each one is committed, pushed and deployed)
 
-Status: **1–3 done** (2026-12-05).
+Status: **1–4 done** (2026-12-05).
+- **Identity** (milestone 4; `src/game/suits.ts`, `hud/SuitUi.tsx`, `HoloSuit.tsx`):
+  - After the landing: "Who will you be?" → Explore as Human / Suit Up.
+  - The holographic suit selector (T, or the hero button in the HUD) projects the highlighted suit as a rotating hologram beside the hero.
+  - Suits go on and off with a holographic quick-change (a scan ring sweeps up the body).
+  - That quick-change is a **stand-in**: milestones 5–9 replace it with the Stark Tower deployment and the nanotech suit-up.
+  - Play-test: `scripts/universe-suits.mjs`.
 - **Gateway** (`src/components/universe`): 2D canvas cosmos, text sequence, energy gate, skip, motion and sound toggles, quick access.
 - **Fall** (`src/experience/DimensionalFall.tsx`): 10.6 s, seven shots, procedural vortex, islands, temples and waterfalls. The city grid inside the exit light is shaded; the islands are code-built, not sculpted assets.
 - **Arrival** (`src/game/landing.ts`, `LandingFx.tsx`): portal, slow-motion drop, three-point landing, shockwave, cracks, welcome banner.

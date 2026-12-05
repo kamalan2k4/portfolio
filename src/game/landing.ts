@@ -4,6 +4,7 @@ import { cityPlacement } from "./city/CityDistricts";
 import { surfaceBelow } from "./city/layout";
 import { sfx, slowmoAudio } from "./audio";
 import { rt, useGame } from "./state";
+import { offerIdentity } from "./suits";
 
 /**
  * The arrival: a portal tears open over the city, the human drops out of it feet first,
@@ -69,7 +70,10 @@ export function finishLanding() {
   const game = useGame.getState();
   game.set({ welcome: 2 });
   game.setPhase("play");
-  setTimeout(() => useGame.getState().welcome === 2 && useGame.getState().set({ welcome: 0 }), 4200);
+  setTimeout(() => {
+    if (useGame.getState().welcome === 2) useGame.getState().set({ welcome: 0 });
+    offerIdentity();
+  }, 4200);
 }
 
 /** Advances the arrival. Returns the game-time step to use this frame. */

@@ -273,3 +273,37 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .uv-gate, .uv-gate-ring { animation: none; }
 }
+
+/* Holographic UI (identity choice, suit selector) */
+@keyframes holo-in {
+  0% { opacity: 0; transform: scaleY(0.02) scaleX(0.6); filter: brightness(3); }
+  35% { opacity: 1; transform: scaleY(0.02) scaleX(1); }
+  60% { transform: scaleY(1.04); }
+  70% { opacity: 0.6; }
+  80% { opacity: 1; }
+  100% { transform: none; filter: none; }
+}
+.holo-panel {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(103, 232, 249, 0.35);
+  background:
+    repeating-linear-gradient(0deg, rgba(103, 232, 249, 0.045) 0 1px, transparent 1px 4px),
+    linear-gradient(160deg, rgba(8, 47, 73, 0.72), rgba(10, 6, 30, 0.78));
+  box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.08), 0 0 40px rgba(34, 211, 238, 0.18), inset 0 0 40px rgba(34, 211, 238, 0.08);
+  backdrop-filter: blur(10px);
+  color: white;
+}
+.holo-in { animation: holo-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.holo-option {
+  border-radius: 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.35);
+  padding: 0.9rem 1rem;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s;
+}
+.holo-option:hover, .holo-option:focus-visible { border-color: rgba(103, 232, 249, 0.6); background: rgba(8, 47, 73, 0.5); outline: none; }
+.holo-option-on { background: rgba(8, 47, 73, 0.6); }
+@media (prefers-reduced-motion: reduce) {
+  .holo-in { animation: none; }
+}

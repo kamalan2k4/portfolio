@@ -15,12 +15,15 @@ import { TouchControls } from "./TouchControls";
 import { SoundToggle } from "@/components/sound/SoundToggle";
 import { sfx } from "@/lib/sound";
 import { finishLanding } from "../landing";
+import { openSuitSelector } from "../suits";
+import { SuitUi } from "./SuitUi";
 
 const btn = "btn btn-ghost min-h-11 gap-2 bg-black/50 px-3 backdrop-blur-md sm:px-4";
 
-export function GameHud({ touch, onExit, onSwitchHero, teleport }: { touch: boolean; onExit: () => void; onSwitchHero: () => void; teleport: (id: DistrictId) => void }) {
+export function GameHud({ touch, onExit, teleport }: { touch: boolean; onExit: () => void; teleport: (id: DistrictId) => void }) {
   const heroId = useGame((s) => s.hero);
   const phase = useGame((s) => s.phase);
+  const suitUi = useGame((s) => s.suitUi);
   const overlay = useWorld((s) => s.overlay);
   const hero = HEROES[heroId];
   const open = useWorld((s) => s.openOverlay);
@@ -49,10 +52,11 @@ export function GameHud({ touch, onExit, onSwitchHero, teleport }: { touch: bool
       {touch && overlay === "none" && <TouchControls hero={heroId} />}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:p-4">
         <div className="pointer-events-auto flex items-center gap-2">
-          <button type="button" className={btn} onClick={onSwitchHero} style={{ borderColor: hero.accent }}>
+          <button type="button" className={btn} onClick={openSuitSelector} style={{ borderColor: hero.accent }} title="Change suit (T)">
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: hero.accent }} />
             <span className="max-w-[9rem] truncate font-semibold">{hero.name}</span>
-            <span className="sr-only">: switch hero</span>
+            <span className="hidden rounded bg-white/10 px-1.5 font-mono text-[10px] text-white/70 sm:inline">T</span>
+            <span className="sr-only">: change suit</span>
           </button>
           <Location />
         </div>
@@ -72,9 +76,10 @@ export function GameHud({ touch, onExit, onSwitchHero, teleport }: { touch: bool
           </button>
         </nav>
       </div>
-      <Reticle />
+      {suitUi === "none" && <Reticle />}
       <Speedometer touch={touch} />
-      {!touch && <Prompts />}
+      {!touch && suitUi === "none" && <Prompts />}
+      <SuitUi />
       <DistrictPanel />
       <NovaPanel />
       <CityMap teleport={teleport} />

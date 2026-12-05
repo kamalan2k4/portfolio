@@ -21,6 +21,7 @@ import { useGame } from "./state";
 import { Traffic } from "./Traffic";
 import { SkidMarks } from "./SkidMarks";
 import { LandingFx } from "./LandingFx";
+import { HoloSuit } from "./HoloSuit";
 
 export type GameQuality = { dpr: [number, number]; antialias: boolean; texScale: number; bloom: boolean };
 
@@ -99,6 +100,7 @@ export default function GameScene({ quality, reducedMotion, paused = false, onRe
         <Traffic />
         <SkidMarks />
         <LandingFx />
+        <HoloSuit />
         <HeroAvatar key={hero.id} hero={hero} />
         <Effects hero={hero.id} />
         <HeroController />
