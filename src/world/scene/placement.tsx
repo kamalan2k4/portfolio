@@ -3,12 +3,13 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { destinationById } from "@/content/destinations";
 import type { DistrictId } from "@/content/types";
-import { registerColliders, type Collider } from "../terrain";
+
+export type Collider = { x: number; z: number; r: number };
 
 /**
  * Where each district stands and how its footprint is registered for collision.
- * The eco-park world uses the destination data directly; the city game provides its own
- * layout, so the same district architecture can be reused in both worlds.
+ * The city provides the layout; the default (destination data, no collision) only applies
+ * outside a LayoutProvider.
  */
 export type Placement = { position: [number, number]; viewpoint: [number, number]; lookHeight?: number };
 export type WorldLayout = {
@@ -16,9 +17,9 @@ export type WorldLayout = {
   register: (list: Collider[]) => () => void;
 };
 
-const ECO_PARK: WorldLayout = { place: (id) => destinationById(id), register: registerColliders };
+const DEFAULT_LAYOUT: WorldLayout = { place: (id) => destinationById(id), register: () => () => undefined };
 
-const LayoutContext = createContext<WorldLayout>(ECO_PARK);
+const LayoutContext = createContext<WorldLayout>(DEFAULT_LAYOUT);
 
 export function LayoutProvider({ layout, children }: { layout: WorldLayout; children: ReactNode }) {
   return <LayoutContext.Provider value={layout}>{children}</LayoutContext.Provider>;

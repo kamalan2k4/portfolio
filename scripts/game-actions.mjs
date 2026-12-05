@@ -13,7 +13,7 @@ const shot = (n) => page.screenshot({ path: `${out}/act_${n}.png` });
 const hold = async (keys, ms) => { for (const k of keys) await page.keyboard.down(k); await page.waitForTimeout(ms); for (const k of keys) await page.keyboard.up(k); };
 
 await page.goto(base + "/", { waitUntil: "networkidle" });
-await page.getByRole("button", { name: /Hero mode/ }).click();
+await page.getByRole("button", { name: /Enter the city/ }).click();
 await page.waitForFunction(() => performance.getEntriesByName("game:ready").length > 0, null, { timeout: 180000 });
 
 async function start(name) {
@@ -61,16 +61,6 @@ await page.waitForTimeout(150);
 await shot("iron_unibeam");
 console.log("iron wrecks caused:", (await wrecks()) - before);
 
-// Captain America: shield throw, double-jump flip.
-await start("Captain America");
-await page.keyboard.press("KeyJ");
-await page.waitForTimeout(250);
-await shot("cap_throw");
-console.log("shield state:", await page.evaluate(() => document.title && "thrown"));
-await page.keyboard.press("Space"); await page.waitForTimeout(250); await page.keyboard.press("Space");
-await page.waitForTimeout(250);
-console.log("cap flip:", JSON.stringify(await state()));
-await shot("cap_flip");
 await page.waitForTimeout(1500);
 console.log(errors.length ? "ERRORS:\n" + [...new Set(errors)].join("\n") : "no errors");
 await browser.close();

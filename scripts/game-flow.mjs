@@ -14,10 +14,10 @@ const shot = async (n) => {
   console.log("shot", n);
 };
 await page.goto(base + "/", { waitUntil: "networkidle" });
-await page.getByRole("button", { name: /Hero mode/ }).click();
+await page.getByRole("button", { name: /Enter the city/ }).click();
 await page.waitForFunction(() => performance.getEntriesByName("game:ready").length > 0, null, { timeout: 180000 });
 console.log("ready:", JSON.stringify(await page.evaluate(() => performance.getEntriesByName("game:ready")[0].detail)));
-for (const name of ["Spider-Man", "Iron Man", "Captain America"]) {
+for (const name of ["Spider-Man", "Iron Man"]) {
   await page.getByRole("radio", { name: new RegExp(name) }).click();
   await page.waitForTimeout(2500);
   await shot("select_" + name.replace(/\W+/g, ""));

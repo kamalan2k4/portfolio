@@ -1,28 +1,21 @@
 "use client";
 
 import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Capability } from "@/world/quality";
 
-const load = () => import("@/world/WorldExperience");
-const WorldExperience = lazy(load);
+const load = () => import("@/game/GameExperience");
+const GameExperience = lazy(load);
 
-/**
- * Hero mode (the city game with licensed-character models) is for development only:
- * on under `next dev`, or when NEXT_PUBLIC_HERO_GAME=1. Production builds compile it out.
- */
-const HERO_GAME = process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_HERO_GAME === "1";
-const loadGame = HERO_GAME ? () => import("@/game/GameExperience") : null;
-const GameExperience = loadGame ? lazy(loadGame) : null;
+type Mode = { state: "idle" } | { state: "open"; capability: Capability } | { state: "unsupported" } | { state: "failed" };
 
-type Mode = { state: "idle" } | { state: "open"; capability: Capability; tour: boolean; game?: boolean } | { state: "unsupported" } | { state: "failed" };
-
-class WorldBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
+class GameBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
   componentDidCatch(error: unknown) {
-    console.error("3D world failed", error);
+    console.error("City failed to start", error);
     this.props.onError();
   }
   render() {
@@ -30,11 +23,23 @@ class WorldBoundary extends Component<{ onError: () => void; children: ReactNode
   }
 }
 
-/** Hero call-to-action that loads the 3D world on demand. The page is fully usable without it. */
+/** While the city is open, the page behind it can't be focused, selected or dragged. */
+function usePageInert(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const page = [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && !el.hasAttribute("data-game-root"));
+    page.forEach((el) => el.setAttribute("inert", ""));
+    window.getSelection()?.removeAllRanges();
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    return () => page.forEach((el) => el.removeAttribute("inert"));
+  }, [active]);
+}
+
+/** Hero call-to-action: loads the playable city on demand. The page is fully usable without it. */
 export function WorldLauncher() {
   const [mode, setMode] = useState<Mode>({ state: "idle" });
 
-  const enter = useCallback(async (tour: boolean, game = false) => {
+  const enter = useCallback(async () => {
     performance.mark("world:request");
     const { detectCapability } = await import("@/world/quality");
     const capability = detectCapability();
@@ -42,7 +47,7 @@ export function WorldLauncher() {
       setMode({ state: "unsupported" });
       return;
     }
-    setMode({ state: "open", capability, tour, game });
+    setMode({ state: "open", capability });
     if (location.hash !== "#explore") history.pushState({ world: true }, "", "#explore");
   }, []);
 
@@ -56,31 +61,24 @@ export function WorldLauncher() {
       if (location.hash !== "#explore") setMode((m) => (m.state === "open" ? { state: "idle" } : m));
     };
     window.addEventListener("popstate", onPop);
-    // Deep link: /#explore opens the world directly. `enter` only sets state after an await.
+    // Deep link: /#explore opens the city directly. `enter` only sets state after an await.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (location.hash === "#explore") void enter(false);
+    if (location.hash === "#explore") void enter();
     return () => window.removeEventListener("popstate", onPop);
   }, [enter]);
 
+  usePageInert(mode.state === "open");
   const prefetch = () => void load();
 
   return (
     <>
-      <button type="button" className="btn btn-primary" onClick={() => enter(false)} onPointerEnter={prefetch} onFocus={prefetch}>
-        Explore the world
+      <button type="button" className="btn btn-primary" onClick={enter} onPointerEnter={prefetch} onFocus={prefetch}>
+        Enter the city
       </button>
-      <button type="button" className="btn btn-ghost" onClick={() => enter(true)} onPointerEnter={prefetch} onFocus={prefetch}>
-        Guided tour
-      </button>
-      {GameExperience && (
-        <button type="button" className="btn btn-ghost border-amber/60 text-amber" onClick={() => enter(false, true)} onPointerEnter={() => void loadGame?.()} onFocus={() => void loadGame?.()}>
-          Hero mode <span className="font-mono text-[10px] opacity-70">DEV</span>
-        </button>
-      )}
 
       {(mode.state === "unsupported" || mode.state === "failed") && (
         <p role="alert" className="w-full text-sm text-amber">
-          {mode.state === "unsupported" ? "Your browser or device can't run the 3D world (WebGL 2 is unavailable)." : "The 3D world couldn't start on this device."}{" "}
+          {mode.state === "unsupported" ? "Your browser or device can't run the 3D city (WebGL 2 is unavailable)." : "The 3D city couldn't start on this device."}{" "}
           <a className="link" href="/recruiter">
             Open recruiter mode
           </a>{" "}
@@ -88,19 +86,23 @@ export function WorldLauncher() {
         </p>
       )}
 
-      {mode.state === "open" && (
-        <WorldBoundary onError={() => setMode({ state: "failed" })}>
-          <Suspense
-            fallback={
-              <div className="fixed inset-0 z-50 grid place-items-center bg-night" role="status">
-                <p className="font-display text-lg">Loading the 3D engine…</p>
-              </div>
-            }
-          >
-            {mode.game && GameExperience ? <GameExperience capability={mode.capability} onExit={exit} /> : <WorldExperience capability={mode.capability} tour={mode.tour} onExit={exit} />}
-          </Suspense>
-        </WorldBoundary>
-      )}
+      {mode.state === "open" &&
+        createPortal(
+          <div data-game-root>
+            <GameBoundary onError={() => setMode({ state: "failed" })}>
+              <Suspense
+                fallback={
+                  <div className="fixed inset-0 z-50 grid place-items-center bg-black" role="status">
+                    <p className="font-display text-lg">Loading the city…</p>
+                  </div>
+                }
+              >
+                <GameExperience capability={mode.capability} onExit={exit} />
+              </Suspense>
+            </GameBoundary>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

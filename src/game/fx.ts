@@ -1,11 +1,10 @@
 /**
- * Effect state (beams, explosions, debris, shield) as pooled plain data. Gameplay pushes
+ * Effect state (beams, explosions, debris) as pooled plain data. Gameplay pushes
  * events here; Effects.tsx renders them. Nothing allocates per frame in steady state.
  */
 import { Vector3 } from "three";
-import { collide, surfaceBelow } from "./city/layout";
+import { surfaceBelow } from "./city/layout";
 import { rt } from "./state";
-import { cars, hitCars, nearestCar } from "./vehicles";
 
 /** Body points published by the avatar every frame (world space). */
 export const body = {
@@ -28,15 +27,6 @@ export const fx = {
   thrust: 0,
   /** Web line visible this frame (swing or zip). */
   web: { on: false, to: new Vector3() },
-  shield: {
-    state: "held" as "held" | "out" | "return",
-    pos: new Vector3(),
-    vel: new Vector3(),
-    target: new Vector3(),
-    hits: 0,
-    visited: new Set<number>(),
-    t: 0,
-  },
 };
 
 let beamCursor = 0;
@@ -69,22 +59,6 @@ export function explode(pos: Vector3, power = 1) {
   rt.shake = Math.max(rt.shake, power * 0.8 * Math.max(0, 1 - pos.distanceTo(rt.pos) / 80));
 }
 
-/** Throws Captain America's shield toward a point. */
-export function throwShield(from: Vector3, toward: Vector3) {
-  const s = fx.shield;
-  if (s.state !== "held") return false;
-  s.state = "out";
-  s.pos.copy(from);
-  s.target.copy(toward);
-  s.vel.subVectors(toward, from).normalize().multiplyScalar(62);
-  s.hits = 0;
-  s.visited.clear();
-  s.t = 0;
-  return true;
-}
-
-const tmp = new Vector3();
-
 export function stepFx(dt: number) {
   for (const b of fx.beams) b.life = Math.max(0, b.life - dt);
   for (const e of fx.blasts) e.life = Math.max(0, e.life - dt * 1.4);
@@ -99,39 +73,5 @@ export function stepFx(dt: number) {
       s.vel.multiplyScalar(0.4);
       s.vel.y = Math.abs(s.vel.y) * 0.3;
     }
-  }
-  stepShield(dt);
-}
-
-/** The shield flies to its target, ricochets to up to three nearby cars, then returns to the hand. */
-function stepShield(dt: number) {
-  const s = fx.shield;
-  if (s.state === "held") return;
-  s.t += dt;
-  if (s.state === "out") {
-    s.pos.addScaledVector(s.vel, dt);
-    const hits = hitCars(s.pos, 2.2, 18);
-    const wall = collide(s.pos.x, s.pos.y - 0.2, s.pos.z, 0.3, 0.4).hit || s.pos.y < 0.2;
-    const arrived = s.pos.distanceTo(s.target) < 2;
-    if (hits.length || wall || arrived || s.t > 2.2) {
-      if (hits.length) explode(hits[0], 0.8);
-      else if (wall || arrived) explode(s.pos, 0.25);
-      // Ricochet to the next car in range, otherwise come home.
-      const next = s.hits < 3 ? nearestCar(s.pos, 38, s.visited, ["drive", "parked"]) : -1;
-      if (next >= 0) {
-        s.visited.add(next);
-        s.hits++;
-        const c = cars[next];
-        s.target.set(c.x, c.y + 0.8, c.z);
-        s.vel.subVectors(s.target, s.pos).normalize().multiplyScalar(66);
-        s.t = 0;
-      } else s.state = "return";
-    }
-  } else {
-    tmp.subVectors(body.ready ? body.rightHand : rt.pos, s.pos);
-    const d = tmp.length();
-    s.vel.lerp(tmp.normalize().multiplyScalar(70), Math.min(1, dt * 6));
-    s.pos.addScaledVector(s.vel, dt);
-    if (d < 1.4 || s.t > 4) s.state = "held";
   }
 }

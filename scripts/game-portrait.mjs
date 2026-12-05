@@ -7,7 +7,7 @@ for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["tablet", { w
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(base + "/", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /Hero mode/ }).click();
+  await page.getByRole("button", { name: /Enter the city/ }).click();
   await page.waitForFunction(() => performance.getEntriesByName("game:ready").length > 0, null, { timeout: 180000 });
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${out}/${name}_select.png` });

@@ -7,7 +7,7 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const rt = () => page.evaluate(() => { const r = window.__hero.rt; return { mode: r.mode, x: +r.pos.x.toFixed(1), z: +r.pos.z.toFixed(1), speed: +r.speed.toFixed(1) }; });
 await page.goto(base + "/", { waitUntil: "networkidle" });
-await page.getByRole("button", { name: /Hero mode/ }).click();
+await page.getByRole("button", { name: /Enter the city/ }).click();
 await page.waitForFunction(() => performance.getEntriesByName("game:ready").length > 0, null, { timeout: 180000 });
 await page.getByRole("button", { name: /^Play as/ }).click();
 await page.waitForTimeout(3300);

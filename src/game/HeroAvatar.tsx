@@ -102,10 +102,6 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
         else w.leap = rt.vel.y < -6 ? 0.9 : 0.6;
         rate = flipping ? 16 : 10;
       }
-      if (hero.costume === "cap" && rt.attackT < 0.5) {
-        if (rt.attackT < 0.1) w.throwWind = 1;
-        else w.throwRelease = 1 - (rt.attackT - 0.1) / 0.4;
-      }
       if (hero.id === "ironman" && rt.attackT < 0.35) {
         w.aimRight = 1;
         input.aimRight = toChar(rt.aimPoint.x - rt.pos.x, rt.aimPoint.y - shoulder, rt.aimPoint.z - rt.pos.z);

@@ -7,7 +7,6 @@ import { disposeExhibitTextures } from "@/world/scene/exhibitTexture";
 import { useWorld } from "@/world/store";
 import { cityPlacement } from "./city/CityDistricts";
 import { PLAZA_HEIGHT } from "./city/layout";
-import { fx } from "./fx";
 import GameScene, { type GameQuality } from "./GameScene";
 import { CharacterSelect } from "./hud/CharacterSelect";
 import { GameHud } from "./hud/GameHud";
@@ -35,7 +34,6 @@ export default function GameExperience({ capability, onExit }: { capability: Cap
     (window as unknown as { __hero?: unknown }).__hero = { rt, cars };
     const [x, z] = cityPlacement("arrival").viewpoint;
     resetRuntime(x, z);
-    fx.shield.state = "held";
     useGame.setState({ phase: "select", slowmo: false, mode: "ground", nearby: null, nearCar: false });
     useWorld.setState({ ...useWorld.getInitialState(), quality: capability.level, reducedMotion: capability.reducedMotion });
     const prev = document.documentElement.style.overflow;
@@ -70,8 +68,7 @@ export default function GameExperience({ capability, onExit }: { capability: Cap
         if (s.hero === prev.hero) return;
         if (rt.mode !== "drive") rt.mode = rt.grounded ? "ground" : "air";
         rt.stunt.t = 1;
-        fx.shield.state = "held";
-      }),
+          }),
     [],
   );
 
@@ -121,7 +118,7 @@ export default function GameExperience({ capability, onExit }: { capability: Cap
   };
 
   return (
-    <div ref={root} tabIndex={-1} role="application" aria-roledescription="3D hero game" aria-label="Hero mode: explore the portfolio city" className="fixed inset-0 z-50 select-none bg-black outline-none">
+    <div ref={root} tabIndex={-1} role="application" aria-roledescription="3D hero game" aria-label="Hero mode: explore the portfolio city" className="fixed inset-0 z-50 select-none bg-black outline-none" onDragStart={(e) => e.preventDefault()}>
       <GameScene
         key={generation}
         quality={QUALITY[capability.level]}

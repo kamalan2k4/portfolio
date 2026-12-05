@@ -1,7 +1,7 @@
 import { MIXAMO_PROFILE, type RigProfile } from "./rig/mixamoRig";
 import { SPIDER_PROFILE } from "./rig/profiles";
 
-export type HeroId = "spiderman" | "ironman" | "cap";
+export type HeroId = "spiderman" | "ironman";
 
 export type HeroDef = {
   id: HeroId;
@@ -10,8 +10,6 @@ export type HeroDef = {
   accent: string;
   model: string;
   profile: RigProfile;
-  /** Runtime costume applied over the shared athletic model. */
-  costume?: "cap";
   height: number;
   powers: string[];
   controls: [string, string][];
@@ -48,18 +46,6 @@ export const HEROES: Record<HeroId, HeroDef> = {
     powers: ["Full flight with afterburner boost", "Repulsor blasts", "Unibeam", "Ram through anything: harder the faster you fly"],
     controls: [["Space / Ctrl", "Fly up / down (Space on the ground takes off)"], ["Shift", "Afterburner"], ["Click", "Repulsor blast"], ["Right-click", "Unibeam"], ...COMMON],
   },
-  cap: {
-    id: "cap",
-    name: "Captain America",
-    tagline: "Super-soldier. The shield always comes back.",
-    accent: "#3b6bff",
-    model: "/dev-assets/heroes/spiderman.glb",
-    profile: SPIDER_PROFILE,
-    costume: "cap",
-    height: 1.88,
-    powers: ["Super-soldier sprint and leaps", "Ricocheting shield throw", "Double-jump flips", "Shield charge"],
-    controls: [["Space", "Jump · again in the air to flip"], ["Click", "Throw the shield"], ["Right-click", "Shield charge"], ["Shift", "Sprint"], ...COMMON],
-  },
 };
 
-export const HERO_ORDER: HeroId[] = ["spiderman", "ironman", "cap"];
+export const HERO_ORDER: HeroId[] = ["spiderman", "ironman"];

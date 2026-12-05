@@ -1,10 +1,9 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, type Group, type InstancedMesh, type Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
+import { AdditiveBlending, BoxGeometry, Color, ConeGeometry, CylinderGeometry, type Group, type InstancedMesh, type Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
 import { useDispose } from "@/world/scene/useDispose";
 import { body, fx } from "./fx";
 import type { HeroId } from "./heroes";
-import { rt } from "./state";
 
 const UP = new Vector3(0, 1, 0);
 const q = new Quaternion();
@@ -20,30 +19,6 @@ function span(m: Object3D, a: Vector3, b: Vector3, radius: number) {
   m.scale.set(radius, len, radius);
 }
 
-function shieldTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 512;
-  const g = c.getContext("2d")!;
-  const rings = ["#b5121b", "#e9e9ee", "#b5121b", "#1f3b8f"];
-  rings.forEach((col, i) => {
-    g.fillStyle = col;
-    g.beginPath();
-    g.arc(256, 256, 256 - i * 52, 0, Math.PI * 2);
-    g.fill();
-  });
-  g.fillStyle = "#f2f2f5";
-  g.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 ? 40 : 100;
-    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-    g.lineTo(256 + Math.cos(a) * r, 256 + Math.sin(a) * r);
-  }
-  g.fill();
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  return t;
-}
-
 export function Effects({ hero }: { hero: HeroId }) {
   const beams = useRef<(Mesh | null)[]>([]);
   const flashes = useRef<(Mesh | null)[]>([]);
@@ -51,7 +26,6 @@ export function Effects({ hero }: { hero: HeroId }) {
   const shards = useRef<InstancedMesh>(null);
   const web = useRef<Mesh>(null);
   const flames = useRef<(Mesh | null)[]>([]);
-  const shield = useRef<Group>(null);
 
   const assets = useMemo(() => {
     const unitCyl = new CylinderGeometry(1, 1, 1, 8, 1, true);
@@ -62,7 +36,6 @@ export function Effects({ hero }: { hero: HeroId }) {
       sphere: new SphereGeometry(1, 16, 12),
       ring: new TorusGeometry(1, 0.06, 6, 40),
       shard: new BoxGeometry(0.25, 0.12, 0.35),
-      shieldGeo: new CylinderGeometry(0.42, 0.42, 0.05, 40),
       beamMat: new MeshBasicMaterial({ color: new Color("#bff6ff").multiplyScalar(3), transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
       heavyMat: new MeshBasicMaterial({ color: new Color("#9ee8ff").multiplyScalar(4), transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
       fireMat: new MeshBasicMaterial({ color: new Color("#ff8a3d").multiplyScalar(3), transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
@@ -70,8 +43,6 @@ export function Effects({ hero }: { hero: HeroId }) {
       flameMat: new MeshBasicMaterial({ color: new Color("#9fe6ff").multiplyScalar(3), transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
       webMat: new MeshBasicMaterial({ color: new Color("#f4f7ff").multiplyScalar(1.6), toneMapped: false }),
       shardMat: new MeshStandardMaterial({ color: "#3a3d45", roughness: 0.6, metalness: 0.5 }),
-      shieldMat: new MeshStandardMaterial({ map: shieldTexture(), metalness: 0.7, roughness: 0.3 }),
-      edgeMat: new MeshStandardMaterial({ color: "#b8bcc6", metalness: 0.9, roughness: 0.25 }),
     };
   }, []);
   // Per-instance materials (each fades on its own), created once.
@@ -83,7 +54,7 @@ export function Effects({ hero }: { hero: HeroId }) {
     }),
     [assets],
   );
-  useDispose(...Object.values(assets), assets.shieldMat.map, ...pooled.beams, ...pooled.fires, ...pooled.shocks);
+  useDispose(...Object.values(assets), ...pooled.beams, ...pooled.fires, ...pooled.shocks);
 
   const o = useMemo(() => new Object3D(), []);
   useLayoutEffect(() => {
@@ -152,21 +123,6 @@ export function Effects({ hero }: { hero: HeroId }) {
       f.quaternion.copy(q.setFromUnitVectors(UP, dir.copy(body.thrustDirs[i]).negate()));
       f.scale.set(i < 2 ? 0.07 : 0.1, len, i < 2 ? 0.07 : 0.1);
     });
-    const sh = shield.current;
-    if (sh) {
-      sh.visible = hero === "cap" && body.ready;
-      if (sh.visible) {
-        const s = fx.shield;
-        if (s.state === "held") {
-          // Strapped to the left forearm, facing outward from the body.
-          sh.position.copy(body.leftHand).lerp(body.chest, 0.15);
-          sh.rotation.set(0, rt.yaw + Math.PI / 2, Math.PI / 2, "YXZ");
-        } else {
-          sh.position.copy(s.pos);
-          sh.rotation.set(0.2, clock.elapsedTime * 22, 0);
-        }
-      }
-    }
   });
 
   return (
@@ -188,9 +144,6 @@ export function Effects({ hero }: { hero: HeroId }) {
       {[0, 1, 2, 3].map((i) => (
         <mesh key={i} ref={(m) => void (flames.current[i] = m)} geometry={assets.cone} material={assets.flameMat} visible={false} frustumCulled={false} />
       ))}
-      <group ref={shield} visible={false}>
-        <mesh geometry={assets.shieldGeo} material={[assets.edgeMat, assets.shieldMat, assets.shieldMat]} />
-      </group>
     </group>
   );
 }

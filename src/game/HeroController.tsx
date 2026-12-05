@@ -6,7 +6,7 @@ import { useWorld } from "@/world/store";
 import { player } from "@/world/input";
 import { cityPlacement } from "./city/CityDistricts";
 import { collide, ISLAND, onIsland, raycastBuildings, SKY_LIMIT, surfaceBelow } from "./city/layout";
-import { beam, body, explode, fx, stepFx, throwShield } from "./fx";
+import { beam, body, explode, fx, stepFx } from "./fx";
 import type { HeroId } from "./heroes";
 import { attachDesktopInput, pad, takeTap } from "./input";
 import { rt, useGame } from "./state";
@@ -30,7 +30,6 @@ type Stats = { run: number; sprint: number; jump: number };
 const STATS: Record<HeroId, Stats> = {
   spiderman: { run: 11, sprint: 21, jump: 15 },
   ironman: { run: 6, sprint: 10, jump: 8 },
-  cap: { run: 9.5, sprint: 19, jump: 13 },
 };
 
 const randomStunt = (dur = 0.7) => {
@@ -146,10 +145,6 @@ function onFootStep(dt: number, hero: HeroId) {
         rt.mode = "fly";
         rt.vel.y = 12;
       }
-    } else if (hero === "cap" && rt.jumps < 2) {
-      rt.vel.y = s.jump * 0.9;
-      rt.jumps = 2;
-      randomStunt(0.6);
     } else if (hero === "ironman") {
       rt.mode = "fly";
     }
@@ -269,18 +264,6 @@ function attack(hero: HeroId, heavy: boolean) {
     rt.attackT = 0;
     rt.attackKind = heavy ? 1 : 0;
     if (heavy) rt.shake = Math.max(rt.shake, 0.6);
-  } else if (hero === "cap") {
-    if (heavy) {
-      // Shield charge.
-      v1.set(-Math.sin(rt.yaw), 0, -Math.cos(rt.yaw)).multiplyScalar(34);
-      rt.vel.x = v1.x;
-      rt.vel.z = v1.z;
-      for (const p of hitCars(v2.copy(rt.pos).addScaledVector(v1, 0.08).setY(rt.pos.y + 1), 3, 26)) explode(p, 1);
-    } else if (throwShield(body.ready ? body.rightHand : v1.copy(rt.pos).setY(rt.pos.y + 1.4), rt.aimPoint)) {
-      rt.attackT = 0;
-      rt.attackKind = 0;
-      faceToward(rt.aimPoint.x - rt.pos.x, rt.aimPoint.z - rt.pos.z, 100, 1);
-    }
   } else if (hero === "spiderman" && rt.aimPoint.distanceTo(rt.pos) > 4) {
     rt.mode = "zip";
     rt.zipTarget.copy(rt.aimPoint).addScaledVector(rt.aim, -1.2);
