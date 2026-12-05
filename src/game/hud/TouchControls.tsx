@@ -12,6 +12,7 @@ import { useGame } from "../state";
 export function TouchControls({ hero }: { hero: HeroId }) {
   const mode = useGame((s) => s.mode);
   const nearCar = useGame((s) => s.nearCar);
+  const bike = useGame((s) => s.vehicle) === "bike";
   const nearby = useGame((s) => s.nearby);
   const driving = mode === "drive";
   return (
@@ -21,7 +22,7 @@ export function TouchControls({ hero }: { hero: HeroId }) {
       <div className="pointer-events-none absolute right-3 bottom-4 flex flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)] sm:right-6 sm:bottom-6">
         <div className="flex gap-3">
           {nearby && !driving && <ActionButton label="Open" tap="interact" small />}
-          {(nearCar || driving) && <ActionButton label={driving ? "Exit car" : "Drive"} tap="car" small />}
+          {(nearCar || driving) && <ActionButton label={driving ? (bike ? "Get off" : "Exit car") : bike ? "Ride" : "Drive"} tap="car" small />}
         </div>
         <div className="flex items-end gap-3">
           {!driving && hero === "ironman" && <ActionButton label="Unibeam" tap="alt" hold="altHeld" />}

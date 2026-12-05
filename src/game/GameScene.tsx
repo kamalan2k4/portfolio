@@ -19,6 +19,7 @@ import { HEROES } from "./heroes";
 import { useEnvironment } from "./rig/model";
 import { useGame } from "./state";
 import { Traffic } from "./Traffic";
+import { SkidMarks } from "./SkidMarks";
 
 export type GameQuality = { dpr: [number, number]; antialias: boolean; texScale: number; bloom: boolean };
 
@@ -93,6 +94,7 @@ export default function GameScene({ quality, reducedMotion, onReady, onContextLo
         <AviationLights />
         <CityDistricts />
         <Traffic />
+        <SkidMarks />
         <HeroAvatar key={hero.id} hero={hero} />
         <Effects hero={hero.id} />
         <HeroController />

@@ -119,6 +119,7 @@ function Speedometer({ touch }: { touch: boolean }) {
 function Prompts() {
   const nearby = useGame((s) => s.nearby);
   const nearCar = useGame((s) => s.nearCar);
+  const vehicle = useGame((s) => s.vehicle) ?? "car";
   const mode = useGame((s) => s.mode);
   const locked = useGame((s) => s.locked);
   const overlay = useWorld((s) => s.overlay);
@@ -133,7 +134,7 @@ function Prompts() {
       )}
       {(nearCar || mode === "drive") && (
         <p className="rounded-full bg-black/60 px-4 py-2 backdrop-blur-md">
-          <kbd className="font-mono">F</kbd> {mode === "drive" ? "Leave the car" : "Drive this car"}
+          <kbd className="font-mono">F</kbd> {mode === "drive" ? (vehicle === "bike" ? "Get off the bike" : "Leave the car") : vehicle === "bike" ? "Ride this bike" : "Drive this car"}
         </p>
       )}
     </div>

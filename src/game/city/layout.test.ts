@@ -83,7 +83,10 @@ describe("Manhattan layout", () => {
 
 describe("vehicles", () => {
   it("spawns traffic (mostly yellow cabs) plus a drivable car per district", () => {
-    expect(cars.length).toBe(TRAFFIC_COUNT + destinations.length);
+    // A hero car and a superbike parked at every district.
+    expect(cars.length).toBe(TRAFFIC_COUNT + destinations.length * 2);
+    expect(cars.slice(TRAFFIC_COUNT).filter((c) => c.kind === 3).length).toBe(destinations.length);
+    for (const c of cars.slice(TRAFFIC_COUNT)) expect(inside(c.x, c.z)).toBe(false);
     expect(cars.slice(TRAFFIC_COUNT).every((c) => c.state === "parked")).toBe(true);
     expect(cars.slice(0, TRAFFIC_COUNT).filter((c) => c.kind === 2).length).toBeGreaterThan(TRAFFIC_COUNT * 0.5);
   });

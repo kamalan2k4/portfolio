@@ -23,6 +23,7 @@ export function at(p: Vector3, reach = 40) {
 
 const loops = {
   engine: new Loop("engine", "vehicles"),
+  bike: new Loop("bike", "vehicles"),
   thrust: new Loop("thrust", "heroes"),
   wind: new Loop("wind", "ambience"),
   city: new Loop("city", "ambience"),
@@ -37,7 +38,7 @@ let screechCool = 0;
 let lastGear = 0;
 let muffled = false;
 
-export type MixInput = { thrust: number; driving: boolean; carSpeed: number; throttle: number; steer: number; dt: number; nearbyCar: Vector3 | null };
+export type MixInput = { thrust: number; driving: boolean; bike: boolean; carSpeed: number; throttle: number; steer: number; dt: number; nearbyCar: Vector3 | null };
 
 /** Per-frame mix: engines, thrusters, wind, the city bed, Times Square crowd, fountain. */
 export function updateMix(m: MixInput) {
@@ -59,7 +60,9 @@ export function updateMix(m: MixInput) {
     const gear = Math.min(5, Math.floor(s / 9));
     const inGear = (s - gear * 9) / 9;
     const rpm = Math.min(1, 0.15 + inGear * 0.7 + gear * 0.04 + Math.abs(m.throttle) * 0.1);
-    loops.engine.update(0.4 + Math.abs(m.throttle) * 0.6, rpm);
+    const voice = m.bike ? loops.bike : loops.engine;
+    (m.bike ? loops.engine : loops.bike).stop();
+    voice.update(0.4 + Math.abs(m.throttle) * 0.6, rpm);
     if (gear !== lastGear) {
       if (gear > lastGear) sfx.shift();
       lastGear = gear;
@@ -70,8 +73,8 @@ export function updateMix(m: MixInput) {
       screechCool = 1.1;
     }
   } else {
-    loops.engine.update(0, 0);
     loops.engine.stop();
+    loops.bike.stop();
     lastGear = 0;
   }
 

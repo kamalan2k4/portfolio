@@ -17,6 +17,8 @@ type GameState = {
   mode: Mode;
   nearby: DistrictId | null;
   nearCar: boolean;
+  /** Kind of the vehicle nearby (or being driven), for prompts. */
+  vehicle: "car" | "bike" | null;
   setHero: (h: HeroId) => void;
   setPhase: (p: Phase) => void;
   toggleSlowmo: () => void;
@@ -32,6 +34,7 @@ export const useGame = create<GameState>()((set) => ({
   mode: "ground",
   nearby: null,
   nearCar: false,
+  vehicle: null,
   setHero: (hero) => set({ hero }),
   setPhase: (phase) => set({ phase }),
   toggleSlowmo: () => set((s) => ({ slowmo: !s.slowmo })),

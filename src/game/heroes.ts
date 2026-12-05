@@ -20,7 +20,8 @@ export type HeroDef = {
 const COMMON: [string, string][] = [
   ["WASD", "Move"],
   ["Mouse", "Look (click to lock the cursor)"],
-  ["F", "Drive / leave a car"],
+  ["F", "Drive a car / ride a bike"],
+  ["Driving", "Space handbrake drift · Shift boost (wheelie on a bike) · H horn"],
   ["E", "Open the nearby portfolio district"],
   ["Q", "Signature stunt (cinematic slow-mo)"],
   ["V", "Slow motion"],

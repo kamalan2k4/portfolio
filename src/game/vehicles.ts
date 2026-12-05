@@ -18,13 +18,21 @@ export type Car = {
   /** Avenue lane (0 inner, 1 outer). */
   lane: number;
   color: number;
-  kind: 0 | 1 | 2; // 0 sedan, 1 sports, 2 yellow cab
+  kind: 0 | 1 | 2 | 3; // 0 sedan, 1 sports, 2 yellow cab, 3 motorbike
   state: "drive" | "parked" | "player" | "wreck";
   vel: Vector3;
   spin: Vector3;
   rot: Vector3;
   wreckT: number;
+  /** Direction of travel (differs from yaw while drifting), body lean and pitch (player). */
+  drift: number;
+  lean: number;
+  pitch: number;
+  /** Parking spot to return to after being wrecked (parked hero vehicles). */
+  home?: { x: number; z: number; yaw: number };
 };
+
+export const isBike = (c: Car) => c.kind === 3;
 
 export const TRAFFIC_COUNT = 56;
 const MAX_TRAFFIC_SPEED = 15;
@@ -53,6 +61,7 @@ function spawnTraffic(c: Car, rnd: () => number, avoid?: Vector3) {
   }
   c.y = 0;
   c.yaw = c.axis === 0 ? (c.dir > 0 ? -Math.PI / 2 : Math.PI / 2) : c.dir > 0 ? Math.PI : 0;
+  c.drift = c.yaw;
   c.speed = 8 + rnd() * (MAX_TRAFFIC_SPEED - 8);
   c.state = "drive";
   c.rot.set(0, 0, 0);
@@ -61,15 +70,20 @@ function spawnTraffic(c: Car, rnd: () => number, avoid?: Vector3) {
 
 const rnd = mulberry32(77);
 
+const blank = (): Omit<Car, "x" | "z" | "yaw" | "color" | "kind" | "state"> => ({ y: 0, speed: 0, axis: 0, line: 0, dir: 1, lane: 0, vel: new Vector3(), spin: new Vector3(), rot: new Vector3(), wreckT: 0, drift: 0, lean: 0, pitch: 0 });
+const parked = (x: number, z: number, yaw: number, color: number, kind: Car["kind"]): Car => ({ ...blank(), x, z, yaw, drift: yaw, color, kind, state: "parked", home: { x, z, yaw } });
+
 export const cars: Car[] = [
   ...Array.from({ length: TRAFFIC_COUNT }, () => {
     const taxi = rnd() < 0.7;
-    const c: Car = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, axis: 0, line: 0, dir: 1, lane: 0, color: taxi ? TAXI : Math.floor(rnd() * 8), kind: taxi ? 2 : rnd() < 0.25 ? 1 : 0, state: "drive", vel: new Vector3(), spin: new Vector3(), rot: new Vector3(), wreckT: 0 };
+    const kind: Car["kind"] = taxi ? 2 : rnd() < 0.4 ? 3 : rnd() < 0.25 ? 1 : 0;
+    const c: Car = { ...blank(), x: 0, z: 0, yaw: 0, color: taxi ? TAXI : Math.floor(rnd() * 8), kind, state: "drive" };
     spawnTraffic(c, rnd);
     return c;
   }),
-  // Drivable hero cars parked by each district.
-  ...parkingSpots.map((p, i) => ({ x: p.x, y: 0, z: p.z, yaw: p.yaw, speed: 0, axis: 0 as const, line: 0, dir: 1 as const, lane: 0, color: 8 + (i % 3), kind: 1 as const, state: "parked" as const, vel: new Vector3(), spin: new Vector3(), rot: new Vector3(), wreckT: 0 })),
+  // Drivable hero cars, and a superbike behind each, parked by every district.
+  ...parkingSpots.map((p, i) => parked(p.x, p.z, p.yaw, 8 + (i % 3), 1)),
+  ...parkingSpots.map((p, i) => parked(p.x - 7, p.z, p.yaw, [2, 1, 4][i % 3], 3)),
 ];
 
 /** Heading unit vector for a yaw (0 faces -Z). */
@@ -130,8 +144,94 @@ export function nearestCar(p: Vector3, range: number, exclude: Set<number> = new
   return best;
 }
 
+export type DriveInput = { throttle: number; steer: number; brake: boolean; boost: boolean };
+
+/** Skid marks: a ring buffer of rear-wheel smudges laid while sliding (rendered by SkidMarks). */
+export const skids = { list: Array.from({ length: 360 }, () => ({ x: 0, z: 0, yaw: 0, on: false })), cursor: 0, version: 0 };
+function skid(x: number, z: number, yaw: number) {
+  const s = skids.list[skids.cursor++ % skids.list.length];
+  s.x = x;
+  s.z = z;
+  s.yaw = yaw;
+  s.on = true;
+  skids.version++;
+}
+let skidStep = 0;
+
+/**
+ * The player's vehicle: arcade handling with real feel. Velocity direction (`drift`) chases the
+ * nose at a grip rate, so the handbrake (or a bike's rear) lets the tail slide; the body rolls into
+ * corners and squats under throttle; Shift is a boost (and a wheelie on a bike at low speed).
+ */
+function drivePlayer(c: Car, i: number, dt: number, input: DriveInput, onSmash: (p: Vector3, power: number) => void) {
+  const bike = isBike(c);
+  const top = (bike ? 58 : 50) * (input.boost ? 1.35 : 1);
+  const accel = input.throttle > 0 ? (bike ? 26 : 22) * (input.boost ? 1.5 : 1) : input.throttle < 0 ? (c.speed > 0 ? 42 : 14) : 5;
+  const targetSpeed = input.throttle > 0 ? top : input.throttle < 0 ? -14 : 0;
+  const before = c.speed;
+  c.speed += Math.sign(targetSpeed - c.speed) * Math.min(Math.abs(targetSpeed - c.speed), accel * dt);
+  if (input.brake) c.speed *= Math.max(0, 1 - dt * (bike ? 2.2 : 1.6));
+  const speedAbs = Math.abs(c.speed);
+  // Steering: quick at low speed, calmer at high speed; reverses with the gear.
+  const steerRate = (bike ? 2.1 : 1.75) * (input.brake ? 1.35 : 1);
+  c.yaw -= input.steer * steerRate * dt * Math.min(1, speedAbs / 5) * Math.sign(c.speed || 1) * (1 - Math.min(0.55, speedAbs / 110));
+  // Grip: the travel direction catches up with the nose; the handbrake breaks traction.
+  const grip = input.brake && speedAbs > 10 ? 1.4 : bike ? 9 : 7;
+  const slip = Math.atan2(Math.sin(c.yaw - c.drift), Math.cos(c.yaw - c.drift));
+  c.drift += slip * Math.min(1, grip * dt);
+  const hx = heading(c.drift, tmp);
+  c.x += hx.x * c.speed * dt;
+  c.z += hx.z * c.speed * dt;
+  // Body language: roll into the turn, squat/dive with acceleration, bikes lean hard.
+  const turn = input.steer * Math.min(1, speedAbs / 25);
+  const leanGoal = bike ? -turn * 0.75 : turn * 0.06 + slip * 0.08;
+  c.lean += (leanGoal - c.lean) * Math.min(1, dt * (bike ? 5 : 6));
+  const longAccel = (c.speed - before) / Math.max(dt, 1e-4);
+  const wheelie = bike && input.boost && input.throttle > 0 && speedAbs < 34 ? 0.42 : 0;
+  const pitchGoal = wheelie || Math.max(-0.05, Math.min(0.05, longAccel * 0.0025));
+  c.pitch += (pitchGoal - c.pitch) * Math.min(1, dt * (wheelie ? 5 : 6));
+  c.rot.set(c.pitch, 0, c.lean);
+  // Skid marks while sliding hard or braking at speed.
+  if ((Math.abs(slip) > 0.18 || (input.brake && speedAbs > 14)) && speedAbs > 8) {
+    skidStep += speedAbs * dt;
+    if (skidStep > 0.7) {
+      skidStep = 0;
+      const back = heading(c.yaw, new Vector3()).multiplyScalar(bike ? 0.7 : 1.4);
+      const side = new Vector3(-back.z, 0, back.x).normalize().multiplyScalar(bike ? 0 : 0.9);
+      skid(c.x - back.x + side.x, c.z - back.z + side.z, c.yaw);
+      if (!bike) skid(c.x - back.x - side.x, c.z - back.z - side.z, c.yaw);
+    }
+  }
+  const hit = collide(c.x, 0.2, c.z, bike ? 0.7 : 1.3, 1.2);
+  if (hit.hit) {
+    if (speedAbs > 12) onSmash(new Vector3(c.x, 0.8, c.z), speedAbs / 40);
+    c.x = hit.x;
+    c.z = hit.z;
+    c.speed *= -0.25;
+    c.drift = c.yaw;
+  }
+  c.x = Math.max(-ISLAND_X + 3, Math.min(ISLAND_X - 3, c.x));
+  c.z = Math.max(-ISLAND_Z + 3, Math.min(ISLAND_Z - 3, c.z));
+  c.y = surfaceBelow(c.x, c.z, 0.6);
+  // Plough through traffic.
+  if (speedAbs > 8) {
+    const nose = heading(c.yaw, new Vector3());
+    for (const p of hitCars(new Vector3(c.x + nose.x * 2, 0.8, c.z + nose.z * 2), bike ? 1.6 : 2.4, speedAbs, i)) onSmash(p, speedAbs / 30);
+  }
+}
+
+/** Puts a vehicle back on its wheels when the player gets off. */
+export function park(c: Car) {
+  c.state = "parked";
+  c.speed = 0;
+  c.lean = 0;
+  c.pitch = 0;
+  c.drift = c.yaw;
+  c.rot.set(0, 0, 0);
+}
+
 /** Advances traffic, wrecks and the player's car. */
-export function stepCars(dt: number, player: Vector3, input: { throttle: number; steer: number; brake: boolean } | null, onSmash: (p: Vector3, power: number) => void) {
+export function stepCars(dt: number, player: Vector3, input: DriveInput | null, onSmash: (p: Vector3, power: number) => void) {
   for (let i = 0; i < cars.length; i++) {
     const c = cars[i];
     if (c.state === "drive") {
@@ -149,6 +249,7 @@ export function stepCars(dt: number, player: Vector3, input: { throttle: number;
       c.speed += (target - c.speed) * Math.min(1, dt * 2);
       c.x += hx.x * c.speed * dt;
       c.z += hx.z * c.speed * dt;
+      c.drift = c.yaw;
       // Loop at the shore (out of sight behind the seawall fog).
       if (c.axis === 0 && Math.abs(c.x) > ISLAND_X - 6) c.x = -Math.sign(c.x) * (ISLAND_X - 6);
       if (c.axis === 1 && Math.abs(c.z) > ISLAND_Z - 6) c.z = -Math.sign(c.z) * (ISLAND_Z - 6);
@@ -177,40 +278,15 @@ export function stepCars(dt: number, player: Vector3, input: { throttle: number;
       }
       // Respawn traffic out of sight; parked hero cars return to their spot.
       if (c.wreckT > 9) {
-        if (i < TRAFFIC_COUNT) spawnTraffic(c, Math.random, player);
+        if (!c.home) spawnTraffic(c, Math.random, player);
         else {
-          const p = parkingSpots[i - TRAFFIC_COUNT];
-          Object.assign(c, { x: p.x, y: 0, z: p.z, yaw: p.yaw, state: "parked" });
+          Object.assign(c, { x: c.home.x, y: 0, z: c.home.z, yaw: c.home.yaw, drift: c.home.yaw, state: "parked" });
           c.rot.set(0, 0, 0);
         }
       }
     } else if (c.state === "player" && input) {
-      const accel = input.throttle > 0 ? 22 : input.throttle < 0 ? (c.speed > 0 ? 40 : 14) : 6;
-      const targetSpeed = input.throttle > 0 ? 48 : input.throttle < 0 ? -14 : 0;
-      c.speed += Math.sign(targetSpeed - c.speed) * Math.min(Math.abs(targetSpeed - c.speed), accel * dt);
-      if (input.brake) c.speed *= Math.max(0, 1 - dt * 3);
-      // Steering tightens at low speed, loosens at high speed; handbrake drifts.
-      const grip = input.brake ? 2.6 : 1.6;
-      c.yaw -= input.steer * grip * dt * Math.min(1, Math.abs(c.speed) / 6) * Math.sign(c.speed || 1) * (1 - Math.min(0.5, Math.abs(c.speed) / 120));
-      const hx = heading(c.yaw, tmp);
-      c.x += hx.x * c.speed * dt;
-      c.z += hx.z * c.speed * dt;
-      const hit = collide(c.x, 0.2, c.z, 1.3, 1.2);
-      if (hit.hit) {
-        if (Math.abs(c.speed) > 12) onSmash(new Vector3(c.x, 0.8, c.z), Math.abs(c.speed) / 40);
-        c.x = hit.x;
-        c.z = hit.z;
-        c.speed *= -0.25;
-      }
-      c.x = Math.max(-ISLAND_X + 3, Math.min(ISLAND_X - 3, c.x));
-      c.z = Math.max(-ISLAND_Z + 3, Math.min(ISLAND_Z - 3, c.z));
-      c.y = surfaceBelow(c.x, c.z, 0.6);
-      // Plough through traffic.
-      if (Math.abs(c.speed) > 8) {
-        for (const p of hitCars(new Vector3(c.x + hx.x * 2, 0.8, c.z + hx.z * 2), 2.4, Math.abs(c.speed), i)) onSmash(p, Math.abs(c.speed) / 30);
-      }
-    }
-  }
+      drivePlayer(c, i, dt, input, onSmash);
+    }  }
 }
 
 /** Grid sanity for tests: every lane sits inside its road. */

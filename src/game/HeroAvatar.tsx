@@ -9,6 +9,9 @@ import { bodyTargets, type BodyTargets } from "./rig/posing";
 import { aimArm, type SpiderPoseName, spiderTargets } from "./rig/spiderPoses";
 import { rt } from "./state";
 import { humanLayer, ROLL_KIND } from "./human/humanPoses";
+import { rideTargets } from "./rig/ridePose";
+import { cars, isBike } from "./vehicles";
+import { pad } from "./input";
 
 const damp = (c: number, t: number, rate: number, dt: number) => c + (t - c) * (1 - Math.exp(-rate * dt));
 
@@ -42,11 +45,14 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
   useFrame(({ clock }, rawDt) => {
     if (!model || !root.current || !pivot.current || !tilt.current) return;
     const dt = Math.min(rawDt, 0.05) * rt.timeScale;
-    // In a car the hero is inside it.
-    root.current.visible = rt.mode !== "drive";
+    // In a car the hero is inside it; on a bike he rides it.
+    const vehicle = rt.mode === "drive" && rt.car >= 0 ? cars[rt.car] : null;
+    const riding = Boolean(vehicle && isBike(vehicle));
+    root.current.visible = rt.mode !== "drive" || riding;
     root.current.position.copy(rt.pos);
     root.current.rotation.y = rt.yaw + Math.PI;
-    pivot.current.position.y = model.feet * model.fit;
+    pivot.current.position.y = riding ? 0.86 : model.feet * model.fit;
+    pivot.current.position.z = riding ? -0.22 : 0;
     // A ground roll tucks low; a vault lifts the knees over.
     if (hero.id === "human" && rt.stunt.t < 1 && rt.mode === "ground") pivot.current.position.y -= 0.5 * Math.sin(Math.PI * rt.stunt.t);
 
@@ -64,7 +70,13 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     let roll = 0;
 
     const shoulder = rt.pos.y + 1.5;
-    if (hero.id === "ironman" && rt.mode === "fly") {
+    if (riding && vehicle) {
+      targets = rideTargets(Math.min(1, Math.abs(vehicle.speed) / 40), pad.move.x);
+      rate = 12;
+      // The root faces backwards relative to the bike's frame, so the bike's lean and pitch flip.
+      pitch = -vehicle.pitch;
+      roll = -vehicle.lean;
+    } else if (hero.id === "ironman" && rt.mode === "fly") {
       const f = Math.min(1, Math.max(0, (speed - 5) / 22));
       const climbing = rt.vel.y / Math.max(1, speed);
       targets = bodyTargets({ flight: f, brake: 0, talk: 0, cheer: 0, hipsHands: 0, wave: 0, crouch: 0 }, clock.elapsedTime);

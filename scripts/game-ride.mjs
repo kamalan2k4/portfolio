@@ -1,0 +1,42 @@
+// Ride test: get on the parked superbike by the arrival gate, wheelie, lean into a turn, then drift a car.
+// Usage: node scripts/game-ride.mjs <baseUrl> <outDir>
+import { chromium } from "@playwright/test";
+const [base, out] = process.argv.slice(2);
+const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
+const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
+page.on("pageerror", (e) => console.log("pageerror", e.message));
+await page.goto(base + "/", { waitUntil: "networkidle" });
+await page.getByRole("button", { name: /Enter the city/ }).click();
+await page.waitForFunction(() => performance.getEntriesByName("game:ready").length > 0, null, { timeout: 180000 });
+await page.getByRole("radio", { name: /Kamalan/ }).click();
+await page.waitForTimeout(2000);
+await page.getByRole("button", { name: /^Play as/ }).click();
+await page.waitForTimeout(3500);
+const state = () => page.evaluate(() => { const r = window.__hero.rt; const c = window.__hero.cars[r.car]; return { mode: r.mode, kind: c?.kind, speed: c?.speed.toFixed(1), lean: c?.lean.toFixed(2), pitch: c?.pitch.toFixed(2) }; });
+// Next to the bike (parked at x=3, z=20 facing east).
+await page.evaluate(() => { const r = window.__hero.rt; r.pos.set(3, 0, 17.5); r.vel.set(0, 0, 0); });
+await page.waitForTimeout(400);
+await page.keyboard.press("f");
+await page.waitForTimeout(600);
+console.log("mounted", await state());
+await page.evaluate(() => { window.__hero.rt.camYaw = window.__hero.cars[window.__hero.rt.car].yaw + 2.2; });
+await page.keyboard.down("Shift");
+await page.keyboard.down("w");
+await page.waitForTimeout(700);
+console.log("wheelie", await state());
+await page.screenshot({ path: `${out}/ride_wheelie.png` });
+await page.keyboard.up("Shift");
+await page.waitForTimeout(1500);
+await page.keyboard.down("d");
+await page.waitForTimeout(500);
+console.log("lean", await state());
+await page.evaluate(() => { window.__hero.rt.camYaw = window.__hero.cars[window.__hero.rt.car].yaw + 2.6; });
+await page.waitForTimeout(200);
+await page.screenshot({ path: `${out}/ride_lean.png` });
+await page.keyboard.up("d");
+await page.keyboard.up("w");
+await page.waitForTimeout(1500);
+await page.keyboard.press("f");
+await page.waitForTimeout(500);
+console.log("dismounted", await state());
+await browser.close();

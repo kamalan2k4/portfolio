@@ -12,7 +12,7 @@ import { attachDesktopInput, pad, takeTap } from "./input";
 import { GESTURES, isGesturing, ROLL_KIND } from "./human/humanPoses";
 import { sfx, slowmoAudio, stopMix, updateMix } from "./audio";
 import { rt, useGame } from "./state";
-import { cars, heading, hitCars, hitCarsAlong, nearestCar, stepCars } from "./vehicles";
+import { cars, heading, hitCars, hitCarsAlong, isBike, nearestCar, park, stepCars } from "./vehicles";
 import { destinations } from "@/content/destinations";
 
 const UP = new Vector3(0, 1, 0);
@@ -452,11 +452,13 @@ export function HeroController() {
         nearCarRef.current = near >= 0;
         game.set({ nearCar: near >= 0 });
       }
+      const vi = rt.mode === "drive" ? rt.car : near;
+      const vehicle = vi >= 0 && cars[vi] ? (isBike(cars[vi]) ? "bike" : "car") : null;
+      if (vehicle !== game.vehicle) game.set({ vehicle });
       if (takeTap("car")) {
         if (rt.mode === "drive" && rt.car >= 0) {
           const c = cars[rt.car];
-          c.state = "parked";
-          c.speed = 0;
+          park(c);
           rt.mode = "ground";
           rt.car = -1;
           heading(c.yaw + Math.PI / 2, v1);
@@ -546,7 +548,7 @@ export function HeroController() {
     rt.landing = Math.max(0, rt.landing - dt * 1.6);
     fx.web.on = rt.mode === "swing" || rt.mode === "zip";
     fx.web.to.copy(rt.mode === "swing" ? rt.anchor : rt.zipTarget);
-    stepCars(dt, rt.pos, rt.mode === "drive" && playing ? { throttle: pad.move.y, steer: pad.move.x, brake: pad.jumpHeld } : null, (p, power) => explode(p, power));
+    stepCars(dt, rt.pos, rt.mode === "drive" && playing ? { throttle: pad.move.y, steer: pad.move.x, brake: pad.jumpHeld, boost: pad.sprint } : null, (p, power) => explode(p, power));
     stepFx(dt);
     rt.speed = rt.vel.length();
 
@@ -565,6 +567,7 @@ export function HeroController() {
     updateMix({
       thrust: fx.thrust,
       driving: Boolean(car) && playing,
+      bike: Boolean(car && isBike(car)),
       carSpeed: car?.speed ?? 0,
       throttle: pad.move.y,
       steer: pad.move.x,
@@ -635,10 +638,11 @@ function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero
     const diff = Math.atan2(Math.sin(goal - rt.camYaw), Math.cos(goal - rt.camYaw));
     rt.camYaw += diff * Math.min(1, dt * 1.5);
   }
-  const baseDist = rt.mode === "drive" ? 8.5 : rt.mode === "fly" ? 6 + Math.min(6, speed * 0.06) : rt.mode === "swing" ? 7 : rt.mode === "wall" ? 6 : pad.sprint ? 5.2 : 4.4;
+  const riding = rt.mode === "drive" && rt.car >= 0 && isBike(cars[rt.car]);
+  const baseDist = riding ? 5.6 : rt.mode === "drive" ? 8.5 : rt.mode === "fly" ? 6 + Math.min(6, speed * 0.06) : rt.mode === "swing" ? 7 : rt.mode === "wall" ? 6 : pad.sprint ? 5.2 : 4.4;
   const dist = baseDist * pad.zoom;
   const shoulder = (rt.mode === "fly" && speed > 30 ? 0 : rt.mode === "drive" ? 0 : 0.6) * Math.min(1, pad.zoom);
-  target.copy(rt.pos).addScaledVector(UP, rt.mode === "drive" ? 1.6 : 1.55);
+  target.copy(rt.pos).addScaledVector(UP, riding ? 1.45 : rt.mode === "drive" ? 1.6 : 1.55);
   camR.set(Math.cos(rt.camYaw), 0, -Math.sin(rt.camYaw));
   target.addScaledVector(camR, shoulder);
   look.set(-Math.sin(rt.camYaw) * Math.cos(rt.camPitch), Math.sin(rt.camPitch), -Math.cos(rt.camYaw) * Math.cos(rt.camPitch));
