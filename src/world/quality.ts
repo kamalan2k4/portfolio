@@ -23,7 +23,7 @@ export type Capability = { webgl: boolean; level: QualityLevel; reducedMotion: b
 /** Best-effort device classification. The runtime FPS monitor can step the level down later. */
 export function detectCapability(): Capability {
   const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } };
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const coarsePointer = matchMedia("(pointer: coarse)").matches;
   const saveData = !!nav.connection?.saveData;
 
@@ -49,7 +49,37 @@ export function detectCapability(): Capability {
   if (coarsePointer || memory <= 4 || cores <= 4) level = "balanced";
   if (weakGpu || saveData || memory <= 2 || (coarsePointer && cores <= 4)) level = "low";
 
+  // The player's own choices (game settings) win over the detection.
+  const prefs = readPrefs();
+  if (prefs.quality !== "auto") level = prefs.quality;
+  if (prefs.motion !== "auto") reducedMotion = prefs.motion === "reduced";
+
   return { webgl, level, reducedMotion, coarsePointer, saveData };
+}
+
+export type Prefs = { quality: QualityLevel | "auto"; motion: "auto" | "full" | "reduced" };
+const QUALITY_KEY = "kcs-quality";
+const MOTION_KEY = "kcs-motion";
+
+export function readPrefs(): Prefs {
+  try {
+    const q = localStorage.getItem(QUALITY_KEY);
+    const m = localStorage.getItem(MOTION_KEY);
+    return { quality: q === "high" || q === "balanced" || q === "low" ? q : "auto", motion: m === "full" || m === "reduced" ? m : "auto" };
+  } catch {
+    return { quality: "auto", motion: "auto" };
+  }
+}
+
+export function writePrefs(p: Partial<Prefs>) {
+  try {
+    if (p.quality === "auto") localStorage.removeItem(QUALITY_KEY);
+    else if (p.quality) localStorage.setItem(QUALITY_KEY, p.quality);
+    if (p.motion === "auto") localStorage.removeItem(MOTION_KEY);
+    else if (p.motion) localStorage.setItem(MOTION_KEY, p.motion);
+  } catch {
+    // Storage blocked: the choice lasts for this visit only.
+  }
 }
 
 export const stepDown = (l: QualityLevel): QualityLevel => (l === "high" ? "balanced" : "low");

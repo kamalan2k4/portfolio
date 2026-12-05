@@ -37,6 +37,9 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
   const phase = useGame((s) => s.phase);
   const root = useRef<HTMLDivElement>(null);
   const touch = capability.coarsePointer;
+  // Live settings (the controls sheet can change them mid-game).
+  const level = useWorld((s) => s.quality);
+  const reducedNow = useWorld((s) => s.reducedMotion);
 
   useEffect(() => {
     // Dev-only inspection hook for automated play tests.
@@ -170,15 +173,15 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
     <div ref={root} tabIndex={-1} role="application" aria-roledescription="3D hero game" aria-label="Hero mode: explore the portfolio city" className="fixed inset-0 z-50 select-none bg-black outline-none" onDragStart={(e) => e.preventDefault()}>
       <GameScene
         key={generation}
-        quality={QUALITY[capability.level]}
-        reducedMotion={capability.reducedMotion}
+        quality={QUALITY[level]}
+        reducedMotion={reducedNow}
         paused={phase === "fall" && ready}
         onReady={() => setReady(true)}
         onContextLost={() => setContextLost(true)}
       />
       {phase === "select" && <CharacterSelect ready={ready} touch={touch} onPlay={play} onExit={onExit} />}
       <GameHud touch={touch} onExit={onExit} teleport={teleport} />
-      {phase === "fall" && !fallDone && <DimensionalFall dpr={QUALITY[capability.level].dpr} onDone={() => setFallDone(true)} />}
+      {phase === "fall" && !fallDone && <DimensionalFall dpr={QUALITY[level].dpr} onDone={() => setFallDone(true)} />}
       {!ready && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black" role="status">
           <div className="text-center">

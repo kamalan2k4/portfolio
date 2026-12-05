@@ -69,7 +69,14 @@ Every cinematic state:
 
 ## Milestones (each one is committed, pushed and deployed)
 
-Status: **1–10 done** (2026-12-05).
+Status: **1–11 done** (2026-12-05).
+- **Lean pages and settings** (milestone 11):
+  - `/resume` is a true one-pager: a two-sentence summary, six skills per line, three bullets per role, four projects in one line each, three achievements.
+  - `/recruiter` shows three featured projects (linking to all of them), three bullets per role, and skills as one line per group (4,669 → 3,228 px).
+  - Game settings live in the controls sheet (`?`): Quality (Auto/High/Balanced/Low) and Motion (System/Full/Reduced). They are saved on the device (`kcs-quality`, `kcs-motion`), honoured by `detectCapability`, and DPR and bloom change live.
+  - No WebGL: the gateway still runs (2D canvas), and ENTER or `/#explore` shows the text fallback with recruiter mode at once.
+  - Mobile: the speedometer moved out of the Go-to bar's way, and the human's touch buttons are Jump / Move / Roll.
+  - Play-test: `scripts/universe-fallbacks.mjs`.
 - **Navigation** (milestone 10; `src/game/Wayfinding.tsx`, `hud/Wayfinder.tsx`):
   - A "Go to" bar under the top bar: the seven portfolio places (keys 1–7).
   - Picking a place lights its beacon, shows its name, distance and Travel (G), and puts a marker over it on screen, or an arrow at the screen edge when it's behind you.

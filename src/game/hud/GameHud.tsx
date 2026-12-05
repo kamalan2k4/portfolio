@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { detectCapability, type Prefs, readPrefs, writePrefs } from "@/world/quality";
 import { destinationById, destinations } from "@/content/destinations";
 import type { DistrictId } from "@/content/types";
 import { DistrictPanel } from "@/world/hud/DistrictPanel";
@@ -130,7 +131,7 @@ function Speedometer({ touch }: { touch: boolean }) {
   }, []);
   const label = mode === "fly" ? "Flight" : mode === "drive" ? "Driving" : mode === "swing" ? "Swinging" : mode === "wall" ? "Wall-crawl" : "";
   return (
-    <div aria-hidden className={`pointer-events-none absolute rounded-xl bg-black/45 px-3 py-1.5 backdrop-blur-md ${touch ? "top-16 left-1/2 -translate-x-1/2 text-center" : "right-6 bottom-6 text-right"}`}>
+    <div aria-hidden className={`pointer-events-none absolute rounded-xl bg-black/45 px-3 py-1.5 backdrop-blur-md ${touch ? "bottom-5 left-1/2 -translate-x-1/2 text-center" : "right-6 bottom-6 text-right"}`}>
       <span ref={ref} className="font-display text-2xl font-bold tabular-nums">0</span>
       <span className="ml-1 text-xs text-stone/70">km/h</span>
       {label && <p className="text-[11px] tracking-widest text-aqua uppercase">{label}</p>}
@@ -332,14 +333,48 @@ function CityMap({ teleport }: { teleport: (id: DistrictId) => void }) {
   );
 }
 
+function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <span className="w-20 font-semibold">{label}</span>
+      <div role="radiogroup" aria-label={label} className="flex rounded-full border border-white/15 p-0.5">
+        {options.map(([v, text]) => (
+          <button key={v} type="button" role="radio" aria-checked={v === value} onClick={() => onChange(v)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${v === value ? "bg-white text-black" : "text-white/75 hover:text-white"}`}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Quality and motion, saved on this device; quality applies at once (anti-aliasing on the next visit). */
+function Settings() {
+  const [prefs, setPrefs] = useState<Prefs>(() => readPrefs());
+  const update = (p: Partial<Prefs>) => {
+    writePrefs(p);
+    setPrefs((cur) => ({ ...cur, ...p }));
+    const c = detectCapability();
+    useWorld.setState({ quality: c.level, reducedMotion: c.reducedMotion });
+  };
+  return (
+    <section aria-label="Settings" className="space-y-2.5 rounded-xl border border-white/10 bg-white/5 p-3">
+      <Segmented label="Quality" value={prefs.quality} options={[["auto", "Auto"], ["high", "High"], ["balanced", "Balanced"], ["low", "Low"]]} onChange={(quality) => update({ quality })} />
+      <Segmented label="Motion" value={prefs.motion} options={[["auto", "System"], ["full", "Full"], ["reduced", "Reduced"]]} onChange={(motion) => update({ motion })} />
+      <p className="text-xs text-stone-dim">Reduced motion skips the cinematics (suits change with a quick scan) and calms the camera.</p>
+    </section>
+  );
+}
+
 function GameHelp({ touch }: { touch: boolean }) {
   const open = useWorld((s) => s.overlay === "help");
   const close = useWorld((s) => s.closeOverlay);
   const hero = HEROES[useGame((s) => s.hero)];
   return (
     <Sheet open={open} onClose={close} labelledBy="gamehelp-title" variant="center">
-      <SheetHeader id="gamehelp-title" eyebrow={hero.name} title="Controls" onClose={close} />
+      <SheetHeader id="gamehelp-title" eyebrow={hero.name} title="Controls & settings" onClose={close} />
       <div className="space-y-4 overflow-y-auto p-5 text-sm">
+        <Settings />
         {touch ? (
           <p>Left stick to move (push all the way to sprint). Drag anywhere to look. The buttons on the right change with your hero: jump or swing, attack, fly up and down, drive, and open districts.</p>
         ) : (

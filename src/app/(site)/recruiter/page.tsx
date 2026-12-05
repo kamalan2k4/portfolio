@@ -49,7 +49,7 @@ export default function RecruiterPage() {
                 </p>
               </div>
               <ul className="mt-4 list-disc space-y-2 pl-5 text-stone/85 marker:text-aqua">
-                {job.highlights.map((h) => (
+                {job.highlights.slice(0, 3).map((h) => (
                   <li key={h}>{h}</li>
                 ))}
               </ul>
@@ -67,7 +67,7 @@ export default function RecruiterPage() {
 
       <Section id="projects" eyebrow="Strongest work" title="Featured projects">
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {featuredProjects.map((p) => (
+          {featuredProjects.slice(0, 3).map((p) => (
             <li key={p.slug} className="flex">
               <ProjectCard project={p} />
             </li>
@@ -75,23 +75,17 @@ export default function RecruiterPage() {
         </ul>
         <p className="mt-6">
           <Link href="/projects" className="link">
-            All projects with architecture diagrams →
+            All {featuredProjects.length} projects, with architecture diagrams →
           </Link>
         </p>
       </Section>
 
       <Section id="skills" eyebrow="Toolbox" title="Skills">
-        <dl className="grid gap-4 sm:grid-cols-2">
+        <dl className="grid gap-x-10 gap-y-3 sm:grid-cols-2">
           {skills.map((g) => (
-            <div key={g.id} className="glass p-5">
-              <dt className="font-display font-bold">{g.label}</dt>
-              <dd className="mt-3 flex flex-wrap gap-1.5">
-                {g.skills.map((s) => (
-                  <span key={s} className="chip">
-                    {s}
-                  </span>
-                ))}
-              </dd>
+            <div key={g.id} className="flex gap-3 border-b border-white/5 pb-3">
+              <dt className="w-28 shrink-0 font-display font-bold">{g.label}</dt>
+              <dd className="text-stone/80">{g.skills.slice(0, 6).join(" · ")}</dd>
             </div>
           ))}
         </dl>

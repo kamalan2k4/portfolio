@@ -37,7 +37,6 @@ await page.evaluate(() => {
   const { rt: r, way } = window.__hero;
   const dx = r.pos.x - way.tx;
   const dz = r.pos.z - way.tz;
-  const l = Math.hypot(dx, dz) || 1;
   r.yaw = r.camYaw = Math.atan2(dx, dz);
   r.camPitch = 0.22;
 });

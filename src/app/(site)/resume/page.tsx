@@ -12,11 +12,13 @@ export const metadata: Metadata = {
 
 export default function ResumePage() {
   const { links } = profile;
+  // The first two sentences: what a recruiter reads in the first ten seconds.
+  const summary = profile.summary.split(/(?<=\.)\s+/).slice(0, 2).join(" ");
   const host = (u: string) => u.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
   return (
     <>
       <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-4">
-        <p className="text-stone-dim">A one-page resume generated from the same data as this site.</p>
+        <p className="text-stone-dim">One page. Save it as a PDF to share it.</p>
         <PrintButton />
       </div>
 
@@ -34,14 +36,14 @@ export default function ResumePage() {
         </header>
 
         <R title="Summary">
-          <p>{profile.summary}</p>
+          <p>{summary}</p>
         </R>
 
         <R title="Technical skills">
           <ul className="space-y-0.5">
             {skills.map((g) => (
               <li key={g.id}>
-                <b className="text-neutral-950">{g.label}:</b> {g.skills.join(", ")}
+                <b className="text-neutral-950">{g.label}:</b> {g.skills.slice(0, 6).join(", ")}
               </li>
             ))}
           </ul>
@@ -59,7 +61,7 @@ export default function ResumePage() {
                 </span>
               </div>
               <ul className="mt-1 list-disc pl-5">
-                {j.highlights.map((h) => (
+                {j.highlights.slice(0, 3).map((h) => (
                   <li key={h}>{h}</li>
                 ))}
               </ul>
@@ -68,17 +70,13 @@ export default function ResumePage() {
         </R>
 
         <R title="Selected projects">
-          {featuredProjects.map((p) => (
-            <div key={p.slug} className="mb-2.5 break-inside-avoid">
-              <div className="flex justify-between gap-4">
-                <b className="text-neutral-950">
-                  {p.title}: {p.codename}
-                </b>
-                <span className="shrink-0 text-right text-neutral-600">{p.stack.slice(0, 4).join(", ")}</span>
-              </div>
-              <p>{p.tagline}</p>
-            </div>
-          ))}
+          <ul className="list-disc space-y-0.5 pl-5">
+            {featuredProjects.slice(0, 4).map((p) => (
+              <li key={p.slug}>
+                <b className="text-neutral-950">{p.title}</b>: {p.tagline}
+              </li>
+            ))}
+          </ul>
         </R>
 
         <R title="Education & achievements">
@@ -91,7 +89,7 @@ export default function ResumePage() {
             </div>
           ))}
           <ul className="mt-1 list-disc pl-5">
-            {achievements.map((a) => (
+            {achievements.slice(0, 3).map((a) => (
               <li key={a.title}>
                 {a.title}: {a.detail}
               </li>

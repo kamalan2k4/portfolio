@@ -26,14 +26,15 @@ export function TouchControls({ hero }: { hero: HeroId }) {
         </div>
         <div className="flex items-end gap-3">
           {!driving && hero === "ironman" && <ActionButton label="Unibeam" tap="alt" hold="altHeld" />}
-          {!driving && <ActionButton label={hero === "ironman" ? "Repulsor" : "Web-zip"} tap="fire" hold="fireHeld" />}
+          {!driving && hero === "human" && <ActionButton label="Roll" tap="alt" hold="altHeld" />}
+          {!driving && <ActionButton label={hero === "ironman" ? "Repulsor" : hero === "human" ? "Move" : "Web-zip"} tap="fire" hold="fireHeld" />}
           {hero === "ironman" && (mode === "fly" || driving) ? (
             <div className="flex flex-col gap-3">
               <ActionButton label="Up" hold="up" />
               <ActionButton label="Down" hold="down" />
             </div>
           ) : (
-            <ActionButton label={driving ? "Brake" : hero === "spiderman" ? "Jump / Swing" : "Take off"} tap="jump" hold="jumpHeld" big />
+            <ActionButton label={driving ? "Brake" : hero === "spiderman" ? "Jump / Swing" : hero === "human" ? "Jump" : "Take off"} tap="jump" hold="jumpHeld" big />
           )}
         </div>
       </div>

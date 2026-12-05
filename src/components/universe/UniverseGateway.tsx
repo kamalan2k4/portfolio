@@ -26,7 +26,8 @@ const RETURNING = [0, 0, 0, 0, 150, 700, 1100];
 const motionListeners = new Set<() => void>();
 const readMotion = () => {
   try {
-    return localStorage.getItem(MOTION_KEY) === "reduced" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const m = localStorage.getItem(MOTION_KEY);
+    return m === "reduced" || (m !== "full" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   } catch {
     return false;
   }
@@ -241,10 +242,13 @@ export function UniverseGateway() {
             </button>
           </div>
           {activating && <span aria-hidden className="uv-shock pointer-events-none absolute top-1/2 left-1/2 h-[220vmax] w-[220vmax] rounded-full" />}
-          <div className="mt-4 min-h-6 max-w-sm">
+        </div>
+        {/* Shown at once (even mid-intro, or on a deep link) when the 3D world can't run. */}
+        {(mode.state === "unsupported" || mode.state === "failed") && (
+          <div className="absolute inset-x-0 bottom-[7vh] z-10 mx-auto max-w-md rounded-xl border border-amber/30 bg-black/70 px-4 py-3 text-center backdrop-blur-md">
             <LaunchFallback mode={mode} />
           </div>
-        </div>
+        )}
       </section>
 
       {/* Bottom: skip the story, and quick access on small screens. */}
