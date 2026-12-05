@@ -97,7 +97,6 @@ function HudBody({ touch, onExit, teleport }: { touch: boolean; onExit: () => vo
         </nav>
       </div>
       {suitUi === "none" && <Reticle />}
-      <Speedometer touch={touch} />
       {!touch && suitUi === "none" && <Prompts />}
       <SuitUi />
       <DistrictPanel />
@@ -124,29 +123,6 @@ function Reticle() {
     <div aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
       <div className="h-6 w-6 rounded-full border-2 border-white/70 shadow-[0_0_8px_rgba(0,0,0,0.6)]" />
       <div className="absolute top-1/2 left-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
-    </div>
-  );
-}
-
-/** Updated outside React: the speed changes every frame. */
-function Speedometer({ touch }: { touch: boolean }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const mode = useGame((s) => s.mode);
-  useEffect(() => {
-    let raf = 0;
-    const tick = () => {
-      if (ref.current) ref.current.textContent = String(Math.round(rt.speed * 3.6));
-      raf = requestAnimationFrame(tick);
-    };
-    tick();
-    return () => cancelAnimationFrame(raf);
-  }, []);
-  const label = mode === "fly" ? "Flight" : mode === "drive" ? "Driving" : mode === "swing" ? "Swinging" : mode === "wall" ? "Wall-crawl" : "";
-  return (
-    <div aria-hidden className={`pointer-events-none absolute rounded-xl bg-black/45 px-3 py-1.5 backdrop-blur-md ${touch ? "bottom-[calc(11.25rem+env(safe-area-inset-bottom))] left-4 text-left sm:left-8 sm:bottom-[calc(12rem+env(safe-area-inset-bottom))]" : "right-6 bottom-6 text-right"}`}>
-      <span ref={ref} className="font-display text-2xl font-bold tabular-nums">0</span>
-      <span className="ml-1 text-xs text-stone/70">km/h</span>
-      {label && <p className="text-[11px] tracking-widest text-aqua uppercase">{label}</p>}
     </div>
   );
 }

@@ -73,17 +73,17 @@ Every cinematic state:
 
 Status: **1–12 done** (2026-12-05).
 - **Blog** (milestone 12; repo kamalan2k4/my-blogs, live at blogs-of-kamal.vercel.app):
-  - Sticky glass header, hero with an animated ring, post and reading-time stats, collapsible About, search, and cards with date and reading time.
+  - Sticky glass header, hero with an animated ring, post and reading-time stats, collapsible About, search, and cards with reading time. Post dates are not shown anywhere (the user's choice); they stay in front matter only for ordering.
   - Post pages: reading progress, title header (the duplicate first heading is stripped), prev/next, and readable heading sizes on mobile.
   - Node pinned to 22.x in package.json, because Vercel dropped the project's Node 20 setting.
-  - Known issue: the Plausible API key and script id are rejected (401 and 404). View counts stay hidden until the keys are renewed in Vercel env.
+  - Plausible view counts don't work (invalid key); the user chose to leave it, and the cards hide the count.
 - **End-to-end** (production): `scripts/ui-audit.mjs` (nine sizes) and `scripts/universe-enter.mjs` pass on kamalan-cs.vercel.app; mobile game HUD checked on a Pixel 7.
 - **Lean pages and settings** (milestone 11):
   - `/resume` is a true one-pager: a two-sentence summary, six skills per line, three bullets per role, four projects in one line each, three achievements.
   - `/recruiter` shows three featured projects (linking to all of them), three bullets per role, and skills as one line per group (4,669 → 3,228 px).
   - Game settings live in the controls sheet (`?`): Quality (Auto/High/Balanced/Low) and Motion (System/Full/Reduced). They are saved on the device (`kcs-quality`, `kcs-motion`), honoured by `detectCapability`, and DPR and bloom change live.
   - No WebGL: the gateway still runs (2D canvas), and ENTER or `/#explore` shows the text fallback with recruiter mode at once.
-  - Mobile: the speedometer sits above the joystick, and the human's touch buttons are Jump / Move / Roll.
+  - Mobile: the speedometer was removed (it covered the touch controls), and the human's touch buttons are Jump / Move / Roll.
   - Play-test: `scripts/universe-fallbacks.mjs`.
 - **Navigation** (milestone 10; `src/game/Wayfinding.tsx`):
   - Each place has a readable holo-panel (name, what's there, "press E"). It is drawn over buildings like an AR label, grows with distance and fades out beyond 150 m.
