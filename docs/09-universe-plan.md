@@ -71,7 +71,13 @@ Every cinematic state:
 
 ## Milestones (each one is committed, pushed and deployed)
 
-Status: **1–11 done** (2026-12-05).
+Status: **1–12 done** (2026-12-05).
+- **Blog** (milestone 12; repo kamalan2k4/my-blogs, live at blogs-of-kamal.vercel.app):
+  - Sticky glass header, hero with an animated ring, post and reading-time stats, collapsible About, search, and cards with date and reading time.
+  - Post pages: reading progress, title header (the duplicate first heading is stripped), prev/next, and readable heading sizes on mobile.
+  - Node pinned to 22.x in package.json, because Vercel dropped the project's Node 20 setting.
+  - Known issue: the Plausible API key and script id are rejected (401 and 404). View counts stay hidden until the keys are renewed in Vercel env.
+- **End-to-end** (production): `scripts/ui-audit.mjs` (nine sizes) and `scripts/universe-enter.mjs` pass on kamalan-cs.vercel.app; mobile game HUD checked on a Pixel 7.
 - **Lean pages and settings** (milestone 11):
   - `/resume` is a true one-pager: a two-sentence summary, six skills per line, three bullets per role, four projects in one line each, three achievements.
   - `/recruiter` shows three featured projects (linking to all of them), three bullets per role, and skills as one line per group (4,669 → 3,228 px).
