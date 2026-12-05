@@ -15,7 +15,8 @@ import { rt, useGame } from "./state";
 import { cars, heading, hitCars, hitCarsAlong, isBike, nearestCar, park, stepCars } from "./vehicles";
 import { destinations } from "@/content/destinations";
 import { landingCamera, stepLanding } from "./landing";
-import { stepSuitSwap, suitSwap } from "./suits";
+import { reducedMotion as suitMotion, stepSuitSwap, suitSwap } from "./suits";
+import { seq, seqCamera, stepSeq } from "./suitup/seq";
 
 const UP = new Vector3(0, 1, 0);
 const v1 = new Vector3();
@@ -54,6 +55,7 @@ const stunt = (kind: number, dur: number) => {
 let reducedMotion = false;
 export const setReducedMotion = (on: boolean) => {
   reducedMotion = on;
+  suitMotion.on = on;
 };
 
 /**
@@ -406,7 +408,7 @@ export function HeroController() {
   const stepAcc = useRef(0);
   useEffect(() => stopMix, []);
 
-  useEffect(() => attachDesktopInput(gl.domElement, () => useGame.getState().phase === "play" && useGame.getState().suitUi === "none" && useWorld.getState().overlay === "none"), [gl]);
+  useEffect(() => attachDesktopInput(gl.domElement, () => useGame.getState().phase === "play" && useGame.getState().suitUi === "none" && !seq.active && useWorld.getState().overlay === "none"), [gl]);
   useEffect(() => {
     const onLock = () => useGame.getState().set({ locked: document.pointerLockElement === gl.domElement });
     document.addEventListener("pointerlockchange", onLock);
@@ -416,7 +418,8 @@ export function HeroController() {
   useFrame((state, rawDt) => {
     const game = useGame.getState();
     const camera = state.camera as PerspectiveCamera;
-    const playing = game.phase === "play" && game.suitUi === "none" && !suitSwap.active && useWorld.getState().overlay === "none";
+    stepSeq(rawDt);
+    const playing = game.phase === "play" && game.suitUi === "none" && !suitSwap.active && !seq.active && useWorld.getState().overlay === "none";
     stepSuitSwap(Math.min(rawDt, 0.05));
     if (takeTap("slowmo")) {
       game.toggleSlowmo();
@@ -622,6 +625,12 @@ function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero
     return;
   }
   camState.orbit = 0;
+  if (seq.active) {
+    seqCamera(camera, dt);
+    camState.pos.copy(camera.position);
+    camState.roll = 0;
+    return;
+  }
   if (selecting || suitSwap.active) {
     // The suit selector: in front of the hero, the suit hologram at his right (screen left of the panel).
     const fx = -Math.sin(rt.yaw);

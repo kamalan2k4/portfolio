@@ -246,3 +246,125 @@ export function titleChime() {
   if (!a) return;
   [880, 1318.5].forEach((f, i) => bell(a, f, i * 0.09, 0.06, 1.4));
 }
+
+/** A soft holographic blip for HUD lines and checklist ticks. */
+export function hudBlip(high = false) {
+  const a = audioOut();
+  if (!a) return;
+  bell(a, high ? 1760 : 1174.66, 0, 0.035, 0.5);
+}
+
+/** An armour piece locking on: a metal clank (inharmonic partials) with a servo chirp. */
+export function armourClank(power = 1) {
+  const a = audioOut("impacts");
+  if (!a) return;
+  const t = a.ctx.currentTime;
+  for (const [f, lv, d] of [
+    [180, 0.32, 0.35],
+    [507, 0.16, 0.5],
+    [1243, 0.1, 0.4],
+    [2190, 0.06, 0.25],
+  ] as const) {
+    const o = voice(a, "triangle", f * (0.97 + Math.random() * 0.06));
+    const g = a.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(lv * power, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(a.out);
+    o.start(t);
+    o.stop(t + d + 0.05);
+  }
+  const s = voice(a, "sawtooth", 600);
+  s.frequency.setValueAtTime(600, t + 0.05);
+  s.frequency.exponentialRampToValueAtTime(1400, t + 0.2);
+  const sg = a.ctx.createGain();
+  sg.gain.setValueAtTime(0.0001, t + 0.05);
+  sg.gain.exponentialRampToValueAtTime(0.03 * power, t + 0.08);
+  sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+  s.connect(sg).connect(a.out);
+  s.start(t + 0.05);
+  s.stop(t + 0.25);
+}
+
+/**
+ * The suit-up score: a low pulse under the deployment, a heroic motif that climbs as the
+ * pieces lock, and a full chord on "assembly complete" at `peak` seconds. Returns a stop.
+ */
+export function suitScore(dur: number, peak: number, metal = true): Stop {
+  const raw = audioOut();
+  if (!raw) return noop;
+  const master = raw.ctx.createGain();
+  master.connect(raw.out);
+  const a: Out = { ...raw, out: master };
+  const t0 = a.ctx.currentTime;
+  const g = envelope(a, 0.55, 1.2);
+  const filter = a.ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.Q.value = 3;
+  filter.frequency.setValueAtTime(180, t0);
+  filter.frequency.exponentialRampToValueAtTime(2400, t0 + peak);
+  filter.frequency.exponentialRampToValueAtTime(900, t0 + dur);
+  const root = metal ? 49 : 58.27;
+  const oscs = [voice(a, "sawtooth", root, -7), voice(a, "sawtooth", root, 7), voice(a, "sawtooth", root * 1.5, 3)];
+  const mix = a.ctx.createGain();
+  mix.gain.value = 0.1;
+  for (const o of oscs) o.connect(mix);
+  mix.connect(filter).connect(g).connect(a.out);
+  for (const o of oscs) o.start(t0);
+  const nodes: AudioScheduledSourceNode[] = [...oscs];
+  // Pulse (a ticking servo rhythm for the armour, a soft heartbeat for the nanotech).
+  for (let t = 0.4; t < peak - 0.2; t += metal ? 0.5 : 0.75) {
+    const k = voice(a, "sine", 70);
+    const kt = t0 + t;
+    k.frequency.setValueAtTime(metal ? 80 : 95, kt);
+    k.frequency.exponentialRampToValueAtTime(40, kt + 0.2);
+    const kg = a.ctx.createGain();
+    kg.gain.setValueAtTime(0.0001, kt);
+    kg.gain.exponentialRampToValueAtTime(0.35 * Math.min(1, 0.4 + t / peak), kt + 0.005);
+    kg.gain.exponentialRampToValueAtTime(0.0001, kt + 0.25);
+    k.connect(kg).connect(a.out);
+    k.start(kt);
+    k.stop(kt + 0.3);
+    nodes.push(k);
+  }
+  const motif = metal ? [196, 246.94, 293.66, 392, 369.99, 440, 493.88] : [233.08, 277.18, 349.23, 415.3, 466.16, 554.37];
+  motif.forEach((f, i) => bell(a, f, peak * 0.35 + i * ((peak * 0.6) / motif.length), 0.07, 2));
+  riser(a, peak - 2.2, 2.2, 0.45);
+  boom(a, peak, 0.8);
+  const chord = metal ? [196, 246.94, 293.66, 392, 587.33] : [233.08, 293.66, 349.23, 466.16, 698.46];
+  chord.forEach((f, i) => bell(a, f, peak + 0.05 + i * 0.05, 0.1, 3.4));
+  return () => {
+    release(a, master, nodes, 0.5);
+    window.setTimeout(() => master.disconnect(), 700);
+  };
+}
+
+/** Nanotech flowing over the body: a shimmering hiss that rises with the spread. */
+export function nanoFlow(dur = 2.5, rising = true) {
+  const a = audioOut("heroes");
+  if (!a) return;
+  const t = a.ctx.currentTime;
+  const n = a.ctx.createBufferSource();
+  n.buffer = a.noise;
+  n.loop = true;
+  const f = a.ctx.createBiquadFilter();
+  f.type = "bandpass";
+  f.Q.value = 6;
+  f.frequency.setValueAtTime(rising ? 1500 : 6500, t);
+  f.frequency.exponentialRampToValueAtTime(rising ? 6500 : 1200, t + dur);
+  const g = a.ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.28, t + 0.25);
+  g.gain.setValueAtTime(0.28, t + dur - 0.3);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  // A fast amplitude flutter: thousands of tiny pieces clicking into place.
+  const lfo = voice(a, "square", 38);
+  const lg = a.ctx.createGain();
+  lg.gain.value = 0.12;
+  lfo.connect(lg).connect(g.gain);
+  n.connect(f).connect(g).connect(a.out);
+  n.start(t);
+  n.stop(t + dur + 0.05);
+  lfo.start(t);
+  lfo.stop(t + dur + 0.05);
+}

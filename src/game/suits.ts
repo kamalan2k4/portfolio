@@ -2,6 +2,7 @@ import { titleChime } from "@/lib/music";
 import { sfx } from "@/lib/sound";
 import type { HeroId } from "./heroes";
 import { useGame } from "./state";
+import { seq, type SeqKind, startSeq } from "./suitup/seq";
 
 /**
  * Identity: the human is the default protagonist; suits are put on (and taken off) from the
@@ -25,15 +26,17 @@ export const SUITS: SuitInfo[] = [
 export const suitInfo = (id: HeroId) => SUITS.find((s) => s.id === id)!;
 
 /**
- * The change itself. Until the full cinematics land (Stark Tower deployment, nanotech
- * flow), suits go on with a holographic quick-change: a scan ring sweeps up the body and
- * the new suit resolves halfway through.
+ * The fallback change (reduced motion, mid-air, in a vehicle, or suit to suit): a scan
+ * ring sweeps up the body and the new suit resolves halfway through. The full cinematics
+ * live in suitup/seq.ts.
  */
+export const reducedMotion = { on: false };
+
 export const suitSwap = { active: false, t: 0, to: "human" as HeroId, swapped: false };
 
 export function openSuitSelector() {
   const g = useGame.getState();
-  if (g.phase !== "play" || suitSwap.active) return;
+  if (g.phase !== "play" || suitSwap.active || seq.active) return;
   g.set({ suitUi: "selector", suitFocus: g.hero === "human" ? "ironman" : g.hero });
   sfx.open();
   titleChime();
@@ -50,10 +53,22 @@ export function closeSuitUi() {
   sfx.close();
 }
 
+/** The cinematic for a change: Iron Man's armour deploys and returns, Spider-Man's nanotech flows on and off. */
+function cinematicFor(from: HeroId, to: HeroId): SeqKind | null {
+  if (to === "ironman" && from === "human") return "iron-on";
+  if (to === "spiderman" && from === "human") return "nano-on";
+  if (to === "human" && from === "ironman") return "iron-off";
+  if (to === "human" && from === "spiderman") return "nano-off";
+  return null;
+}
+
 export function chooseSuit(id: HeroId) {
   const g = useGame.getState();
   g.set({ suitUi: "none" });
   if (id === g.hero) return;
+  // Under reduced motion, or mid-air / in a vehicle, or suit to suit: the quick holographic change.
+  const kind = cinematicFor(g.hero, id);
+  if (kind && !reducedMotion.on && startSeq(kind)) return;
   Object.assign(suitSwap, { active: true, t: 0, to: id, swapped: false });
   sfx.whoosh(1.1);
   titleChime();

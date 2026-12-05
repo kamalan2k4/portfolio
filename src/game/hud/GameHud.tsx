@@ -17,6 +17,8 @@ import { sfx } from "@/lib/sound";
 import { finishLanding } from "../landing";
 import { openSuitSelector } from "../suits";
 import { SuitUi } from "./SuitUi";
+import { SuitupHud } from "./SuitupHud";
+import { HeroHud } from "./HeroHud";
 
 const btn = "btn btn-ghost min-h-11 gap-2 bg-black/50 px-3 backdrop-blur-md sm:px-4";
 
@@ -24,6 +26,7 @@ export function GameHud({ touch, onExit, teleport }: { touch: boolean; onExit: (
   const heroId = useGame((s) => s.hero);
   const phase = useGame((s) => s.phase);
   const suitUi = useGame((s) => s.suitUi);
+  const seq = useGame((s) => s.seq);
   const overlay = useWorld((s) => s.overlay);
   const hero = HEROES[heroId];
   const open = useWorld((s) => s.openOverlay);
@@ -43,9 +46,11 @@ export function GameHud({ touch, onExit, teleport }: { touch: boolean; onExit: (
       </>
     );
   if (phase !== "play") return phase === "intro" ? <Intro name={hero.name} accent={hero.accent} tagline={hero.tagline} /> : null;
+  if (seq) return <SuitupHud />;
   return (
     <>
       <Welcome />
+      <HeroHud />
       <SpeedLines />
       <SlowMo />
       <Cinematic />

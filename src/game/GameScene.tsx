@@ -22,6 +22,8 @@ import { Traffic } from "./Traffic";
 import { SkidMarks } from "./SkidMarks";
 import { LandingFx } from "./LandingFx";
 import { HoloSuit } from "./HoloSuit";
+import { IronArmour } from "./suitup/IronArmour";
+import { NanoSuit } from "./suitup/NanoSuit";
 
 export type GameQuality = { dpr: [number, number]; antialias: boolean; texScale: number; bloom: boolean };
 
@@ -58,6 +60,7 @@ function Environment() {
 /** `paused`: stop rendering (the dimensional fall plays on its own canvas above). */
 export default function GameScene({ quality, reducedMotion, paused = false, onReady, onContextLost }: { quality: GameQuality; reducedMotion: boolean; paused?: boolean; onReady: () => void; onContextLost: () => void }) {
   const heroId = useGame((s) => s.hero);
+  const seqKind = useGame((s) => s.seq);
   const hero = HEROES[heroId];
   const animate = !reducedMotion;
   useEffect(() => setReducedMotion(reducedMotion), [reducedMotion]);
@@ -101,6 +104,8 @@ export default function GameScene({ quality, reducedMotion, paused = false, onRe
         <SkidMarks />
         <LandingFx />
         <HoloSuit />
+        <IronArmour />
+        {(seqKind === "nano-on" || seqKind === "nano-off") && <NanoSuit />}
         <HeroAvatar key={hero.id} hero={hero} />
         <Effects hero={hero.id} />
         <HeroController />

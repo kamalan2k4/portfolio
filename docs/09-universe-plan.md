@@ -21,11 +21,12 @@ The portfolio content lives in the city's landmarks. A recruiter can always jump
 
 - **Structure**: 10 skinned meshes split by **material** (silver, red, gold, arc reactor, lights, glass), not by armour component. All share a 66-joint Mixamo skeleton.
 - **No animations.**
-- **Separation workflow** (`src/game/armour/separate.ts`):
+- **Separation workflow** (`src/game/suitup/separate.ts`):
   - Every triangle is assigned to the bone with the largest skin weight over its three vertices.
   - Bones map to components: helmet, chest, back, waist, shoulders, upper arms, forearms, gauntlets, thighs, shins, boots.
-  - Chest and back are split by facing.
-  - Each component becomes its own rigid mesh, baked in the rest pose.
+  - Chest and back are split about the torso's mean depth.
+  - Each component becomes its own rigid mesh, baked in the rest pose with the same skinning transform the GPU uses (`applyBoneTransform`), in its bone's local space. The quantized GLB's bind matrices make the raw vertex positions unusable.
+  - Result: 19 pieces in 6 groups.
 - **Assembly**: pieces fly to the human's matching bones (bone-relative targets) and lock on in sequence. After the helmet closes, the skinned suit takes over in the same pose.
 - **Limitation**: there are no separate inner mechanisms (hinges, opening panels), because the mesh has none. Open and close motions are approximated by splitting and rotating the pieces.
 
@@ -68,12 +69,22 @@ Every cinematic state:
 
 ## Milestones (each one is committed, pushed and deployed)
 
-Status: **1–4 done** (2026-12-05).
+Status: **1–9 done** (2026-12-05).
+- **Suit cinematics** (milestones 5–9; `src/game/suitup/`):
+  - `seq.ts`: one timeline per kind (iron-on 18.4 s, iron-off 5.4 s, nano-on 6.4 s, nano-off 3.6 s), with beats, cameras, sound cues, skip (Esc / button) and the hero swap.
+  - `bay.ts` + `IronArmour.tsx`: the glass armour bay on the Stark Tower deck (five chambers; the Mark 85 in chamber 3, the rest vacant; "DEPLOYED" while worn). The pieces are cut at runtime from the Mark 85.
+  - Iron-on: drone flight → chamber glass rises, gold light → exploded view → launch through the roof → bezier flight over the city to Kamalan's live position → locks in order (boots → helmet) under a 360° camera with diagnostics → flash, swap to the skinned suit → "ARMOUR ASSEMBLY COMPLETE / ALL SYSTEMS ONLINE / WELCOME BACK, KAMALAN".
+  - Targets come from a hidden Iron Man rig posed in the same suit stance as Kamalan. Kamalan's body is clipped below the highest locked group, so he stays inside the armour.
+  - Iron-off: helmet first, each piece pops off and flies back toward the tower; the body is revealed top-down.
+  - `NanoSuit.tsx` + `avatarMask.ts`: a tap on the chest emblem, then the suit spreads from it (distance mask, blocky nanite edge glow) while the clothes are masked out. Nano-off is the reverse, back into the emblem.
+  - The quick-change remains only for reduced motion, mid-air or in a vehicle, and suit-to-suit changes.
+  - `hud/SuitupHud.tsx`: letterbox, messages, diagnostics and completion banner. `hud/HeroHud.tsx`: the Iron Man helmet HUD (altitude, thrust, arc ring) and the Spider-Man web corners with a spider-sense pulse near traffic.
+  - Music: `suitScore`, `armourClank`, `nanoFlow`, `hudBlip` (synthesised).
+  - Play-tests: `scripts/universe-ironman.mjs`, `scripts/universe-nano.mjs`.
 - **Identity** (milestone 4; `src/game/suits.ts`, `hud/SuitUi.tsx`, `HoloSuit.tsx`):
   - After the landing: "Who will you be?" → Explore as Human / Suit Up.
   - The holographic suit selector (T, or the hero button in the HUD) projects the highlighted suit as a rotating hologram beside the hero.
   - Suits go on and off with a holographic quick-change (a scan ring sweeps up the body).
-  - That quick-change is a **stand-in**: milestones 5–9 replace it with the Stark Tower deployment and the nanotech suit-up.
   - Play-test: `scripts/universe-suits.mjs`.
 - **Gateway** (`src/components/universe`): 2D canvas cosmos, text sequence, energy gate, skip, motion and sound toggles, quick access.
 - **Fall** (`src/experience/DimensionalFall.tsx`): 10.6 s, seven shots, procedural vortex, islands, temples and waterfalls. The city grid inside the exit light is shaded; the islands are code-built, not sculpted assets.

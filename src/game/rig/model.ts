@@ -11,7 +11,7 @@ import { buildHuman, type HumanBuild } from "../human/buildHuman";
 
 const cache = new Map<string, Promise<GLTF>>();
 
-function loadGltf(url: string) {
+export function loadGltf(url: string) {
   let p = cache.get(url);
   if (!p) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -34,7 +34,7 @@ export type HeroModel = {
   human?: HumanBuild;
 };
 
-function fitModel(scene: Object3D, hero: HeroDef, human?: HumanBuild): HeroModel {
+export function fitModel(scene: Object3D, hero: HeroDef, human?: HumanBuild): HeroModel {
   const rig = new MixamoRig(scene, hero.profile);
   const top = rig.restPosition("HeadTop_End");
   const feet = Math.min(rig.restPosition("LeftToeBase").y, rig.restPosition("RightToeBase").y);

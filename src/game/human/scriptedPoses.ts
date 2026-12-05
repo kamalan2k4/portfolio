@@ -63,3 +63,26 @@ export function land3Pose(): BodyTargets {
     hands: { left: OPEN, right: FIST },
   };
 }
+
+/**
+ * Standing to receive a suit: arms out and down from the body, palms back, feet apart.
+ * The armour pieces and the nanotech suit are fitted to exactly this pose.
+ */
+export function suitStance(t = 0): BodyTargets {
+  const b = Math.sin(t * 1.3) * 0.015;
+  const arm: ArmTarget = { upper: [0.62, -0.78, 0.04], fore: [0.58, -0.8, 0.12 + b], fingers: [0.5, -0.84, 0.18], palm: [0.15, -0.3, -0.94] };
+  const leg: LegTarget = { thigh: [0.14, -0.99, 0.02], shin: [0.1, -0.99, -0.03], toe: [0.12, -0.3, 0.95] };
+  return { leftArm: arm, rightArm: mirrorArm(arm), leftLeg: leg, rightLeg: mirrorLeg(leg), lean: 0, hands: { left: OPEN, right: OPEN } };
+}
+
+const mix = (a: Vec3, b: Vec3, k: number): Vec3 => normalize([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]);
+
+/** The suit stance with the right hand pressed flat on the chest emblem, blended in by `k` (0..1). */
+export function chestTap(t: number, k: number): BodyTargets {
+  const s = suitStance(t);
+  if (k <= 0) return s;
+  const r = s.rightArm;
+  const tap: ArmTarget = { upper: [-0.3, -0.82, 0.48], fore: [0.9, 0.38, -0.2], fingers: [0.9, 0.42, -0.1], palm: [0, 0, -1] };
+  s.rightArm = { upper: mix(r.upper, tap.upper, k), fore: mix(r.fore, tap.fore, k), fingers: mix(r.fingers, tap.fingers, k), palm: mix(r.palm, tap.palm, k) };
+  return s;
+}

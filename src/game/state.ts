@@ -26,6 +26,10 @@ type GameState = {
   suitUi: "none" | "choice" | "selector";
   /** The suit highlighted in the selector (projected as a hologram). */
   suitFocus: HeroId;
+  /** A suit-up / suit-off cinematic is playing, its beat (message) and armour groups locked. */
+  seq: "iron-on" | "iron-off" | "nano-on" | "nano-off" | null;
+  seqBeat: number;
+  seqLocked: number;
   setHero: (h: HeroId) => void;
   setPhase: (p: Phase) => void;
   toggleSlowmo: () => void;
@@ -45,6 +49,9 @@ export const useGame = create<GameState>()((set) => ({
   welcome: 0,
   suitUi: "none",
   suitFocus: "ironman",
+  seq: null,
+  seqBeat: -1,
+  seqLocked: 0,
   setHero: (hero) => set({ hero }),
   setPhase: (phase) => set({ phase }),
   toggleSlowmo: () => set((s) => ({ slowmo: !s.slowmo })),

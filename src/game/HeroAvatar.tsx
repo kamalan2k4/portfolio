@@ -14,6 +14,7 @@ import { cars, isBike } from "./vehicles";
 import { pad } from "./input";
 import { opening } from "./landing";
 import { dropPose, LAND3_DROP, land3Pose } from "./human/scriptedPoses";
+import { avatar, seq, seqTargets } from "./suitup/seq";
 
 const damp = (c: number, t: number, rate: number, dt: number) => c + (t - c) * (1 - Math.exp(-rate * dt));
 
@@ -76,7 +77,12 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     let roll = 0;
 
     const shoulder = rt.pos.y + 1.5;
-    if (opening.pose) {
+    avatar.scene = model.scene;
+    if (seq.active) {
+      // A suit-up or suit-off: stand in the stance the suit is fitted to.
+      targets = seqTargets(clock.elapsedTime);
+      rate = 7;
+    } else if (opening.pose) {
       // The arrival cinematic: feet-first drop, then the superhero landing.
       targets = opening.pose === "drop" ? dropPose(clock.elapsedTime) : land3Pose();
       rate = opening.pose === "land3" ? 40 : 8;

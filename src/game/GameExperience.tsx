@@ -15,6 +15,7 @@ import { cars } from "./vehicles";
 import DimensionalFall from "@/experience/DimensionalFall";
 import { opening, startLanding } from "./landing";
 import { offerIdentity, openSuitSelector } from "./suits";
+import { seq } from "./suitup/seq";
 
 const QUALITY: Record<Capability["level"], GameQuality> = {
   high: { dpr: [1, 1.75], antialias: true, texScale: 1, bloom: true },
@@ -38,7 +39,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
 
   useEffect(() => {
     // Dev-only inspection hook for automated play tests.
-    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame };
+    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq };
     const [x, z] = cityPlacement("arrival").viewpoint;
     resetRuntime(x, z);
     const story = entry === "universe";
@@ -124,7 +125,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || useGame.getState().phase !== "play") return;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || useGame.getState().phase !== "play" || useGame.getState().seq) return;
       const w = useWorld.getState();
       if (w.overlay !== "none") return;
       if (e.code === "KeyT") {
