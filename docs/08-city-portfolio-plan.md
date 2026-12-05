@@ -69,3 +69,55 @@ WebP textures, loaded by distance.
 4. **Portfolio integration:** districts on landmarks, project screens, rooftop points, map, tour and NOVA.
 5. **Polish and verification:** laptop/phone/tablet passes, Lighthouse for home, game performance, link checks, new
    poster/OG render, docs, deploy.
+
+## 8. Feel pass (requested after Stage 3)
+
+### 8.1 Movement realism
+- Momentum-based locomotion: acceleration curves, lean into turns, stride length from speed, landing compression and rolls from height.
+- Spider-Man: wall-run, ledge vault, swing-release flips, three-point landing.
+- Iron Man: banked flight with roll, hover strafe, afterburner boost, superhero landing with a ground shockwave.
+
+### 8.2 Signature stunts and cinematic slow motion
+- Stunts trigger contextually (swing release at speed, dive from height, boost into landing) and from a stunt key.
+- **Spider-Man**: corkscrew dive, web-zip kick, backflip release.
+- **Iron Man**: barrel roll, unibeam burst, superhero landing.
+- **Human**: parkour vault, slide, roll.
+- Slow-mo: one global time scale (physics, animation, traffic, particles all use scaled time). Each slow-mo runs about 1.5 s at 0.25×.
+- During slow-mo the camera does a 360° orbit around the hero, with letterbox bars, a bloom pulse and a muffled low-pass on the audio.
+- Slow-mo has a cooldown so it stays special. Any key skips it, and reduced-motion disables it.
+
+### 8.3 Sound everywhere
+- WebAudio engine. Every sound is synthesised in code: no audio files, nothing to license, near-zero payload.
+- Mix buses with gentle default levels: UI (quietest), ambience, heroes, vehicles, impacts (loudest, still capped).
+- **UI**: soft hover ticks, clicks and panel opens on all portfolio pages.
+- **City**: traffic hum, distant horns, Times Square crowd, fountain water, wind at altitude.
+- **Heroes**: web thwip and swing whoosh, repulsor charge and blast, unibeam, thruster loop (pitch rises with speed), footsteps, landing thuds.
+- **Vehicles**: engine loop with rpm pitch, gear shifts, tyre squeal, horn, doors.
+- **Impacts**: glass shatter, metal crunch, explosions with low end.
+- **Slow-mo**: a time-warp whoosh.
+- Browsers only allow audio after a click, so "Enter the city" unlocks it. A speaker toggle in the header and HUD sets master volume and mute, and is remembered.
+
+### 8.4 Cars and bikes
+- Chase camera with speed-based FOV.
+- Body roll and pitch from suspension.
+- Handbrake drift with skid marks, a boost, and exhaust and tyre smoke.
+- New: motorbikes, with lean into corners, wheelies and engine audio. Some are parked at districts; they ride in traffic.
+
+### 8.5 Third character: an everyday human hero
+- Walks, runs, does parkour, and drives cars and bikes.
+- Styling from the user's references:
+  - checked shirt with rolled sleeves, dark trousers, brown loafers;
+  - steel kaapu on the wrist, aviator sunglasses, white wired earphones;
+  - leather crossbody satchel;
+  - red lanyard with an ID card.
+- The ID card carries the portfolio owner's name and role, not a film prop.
+- The face is not a copy of a real actor's likeness: the site is public.
+- Needs a rigged human base model with Mixamo bone names. The existing pose solver drives it, and the costume details are added on top.
+
+### 8.6 Delivery
+- **Stage 4**: sound engine and the slow-mo/time-scale system.
+- **Stage 5**: hero stunts and movement realism.
+- **Stage 6**: vehicles and bikes.
+- **Stage 7**: the human character.
+- **Stage 8**: portfolio integration at the landmarks (was Stage 4).
+- **Stage 9**: polish and verification.
