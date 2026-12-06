@@ -67,6 +67,12 @@ export const seq = {
 
 export const seqActive = () => seq.active;
 
+/** A fresh game: nothing half-played carries over from a previous visit or remount. */
+export function resetSeq() {
+  seq.stop?.();
+  Object.assign(seq, { active: false, t: 0, swapped: false, beat: -1, locked: 0, flash: 0, path: null, stop: null });
+}
+
 /** The live avatar's scene (the nanotech suit masks it while flowing over it). */
 export const avatar = { scene: null as Object3D | null };
 

@@ -16,11 +16,10 @@ import { CosmosCanvas } from "./CosmosCanvas";
  * contact one click away at every moment.
  */
 
-const SEEN_KEY = "kcs-gateway-seen";
 const MOTION_KEY = "kcs-motion";
 /** When each step of the sequence begins (ms): line 1 in/out, line 2 in/out, title, subtitle, gate. */
-const FIRST_VISIT = [500, 3300, 3900, 7100, 7700, 8900, 9700];
-const RETURNING = [0, 0, 0, 0, 150, 700, 1100];
+// The same on every visit: a repeat visitor uses "Skip intro" rather than getting a cut-down story.
+const SEQUENCE = [500, 3300, 3900, 7100, 7700, 8900, 9700];
 
 // The site's own reduce-motion switch (on top of the OS setting), shared via localStorage.
 const motionListeners = new Set<() => void>();
@@ -69,26 +68,13 @@ export function UniverseGateway() {
   // --- the text sequence ---
   useEffect(() => {
     if (open) return;
-    let seen = false;
-    try {
-      seen = localStorage.getItem(SEEN_KEY) === "1";
-    } catch {
-      /* private mode */
-    }
-    const schedule = reduced ? [0, 0, 0, 0, 0, 0, 0] : seen ? RETURNING : FIRST_VISIT;
+    const schedule = reduced ? [0, 0, 0, 0, 0, 0, 0] : SEQUENCE;
     const timers = schedule.map((ms, i) => window.setTimeout(() => setStep((s) => Math.max(s, i + 1)), ms));
     return () => timers.forEach(clearTimeout);
   }, [reduced, open]);
 
   useEffect(() => {
     if (step === 5) titleChime();
-    if (step === 7) {
-      try {
-        localStorage.setItem(SEEN_KEY, "1");
-      } catch {
-        /* private mode */
-      }
-    }
   }, [step]);
 
   // Deep link: /#explore goes straight in (on load, or when the hash changes to it, e.g. Forward).
@@ -249,6 +235,15 @@ export function UniverseGateway() {
             </div>
             {activating && <span aria-hidden className="uv-shock pointer-events-none absolute top-1/2 left-1/2 h-[220vmax] w-[220vmax] rounded-full" />}
           </div>
+          {/* Reduced motion shortens the cinematics: say so, and offer the full version. */}
+          {reduced && step >= 7 && !activating && (
+            <p className="mx-auto mt-5 max-w-sm text-xs text-white/55 [@media(max-height:32rem)]:mt-2">
+              Reduced motion is on, so the falling and suit-up cinematics will be skipped.{" "}
+              <button type="button" onClick={() => setMotion(false)} className="text-aqua underline underline-offset-2 hover:text-white">
+                Play the full cinematics
+              </button>
+            </p>
+          )}
         </div>
 
         {/* Shown at once (even mid-intro, or on a deep link) when the 3D world can't run. */}

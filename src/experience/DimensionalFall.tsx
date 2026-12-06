@@ -260,11 +260,15 @@ function Sparks() {
 // ------------------------------------------------------------------ the falling hero
 
 function FallingHero() {
-  const model = useHeroModel(HEROES.human);
+  // If the model can't load, the fall goes ahead without it rather than waiting forever.
+  const model = useHeroModel(HEROES.human, markFailed);
   const spin = useRef<Group>(null);
   const body = useRef<Group>(null);
   useFrame(() => {
     if (!model || !spin.current || !body.current) return;
+    // Rendered once with the model in place (shaders compiled): the fall may begin.
+    if (fallClock.frames < 2) fallClock.frames++;
+    else fallClock.ready = true;
     const t = fallClock.t;
     const shot = shotAt(t);
     // Face down and spread, a slow spin through the orbit, then tipping head-first into the dive.
@@ -291,7 +295,10 @@ function FallingHero() {
 // ------------------------------------------------------------------ camera and timeline
 
 /** The fall's clock (real seconds) and the flash overlay; one fall plays at a time. */
-const fallClock = { t: 0, flash: null as HTMLDivElement | null };
+const fallClock = { t: 0, flash: null as HTMLDivElement | null, ready: false, frames: 0, status: null as HTMLParagraphElement | null };
+const markFailed = () => {
+  fallClock.ready = true;
+};
 const camPos = new Vector3();
 const camLook = new Vector3();
 const ease = (x: number) => x * x * (3 - 2 * x);
@@ -339,7 +346,9 @@ function Timeline({ onDone }: { onDone: () => void }) {
   useFrame((state, rawDt) => {
     const camera = state.camera as PerspectiveCamera;
     const dt = Math.min(rawDt, 0.05);
-    fallClock.t += dt;
+    // Asset gate: the clock starts only once the falling hero is loaded and on screen.
+    if (fallClock.ready) fallClock.t += dt;
+    if (fallClock.status) fallClock.status.style.opacity = fallClock.ready ? "0" : "1";
     const t = fallClock.t;
     const s = fallen(t);
     u.tunnel.uScroll.value = s;
@@ -411,6 +420,8 @@ export default function DimensionalFall({ onDone, dpr }: { onDone: () => void; d
   );
   useEffect(() => {
     fallClock.t = 0;
+    fallClock.ready = false;
+    fallClock.frames = 0;
     // Dev-only inspection hook for the screenshot scripts.
     (window as unknown as { __fall?: unknown }).__fall = fallClock;
     return fallScore(FALL_END, [...SHOTS]);
@@ -437,6 +448,16 @@ export default function DimensionalFall({ onDone, dpr }: { onDone: () => void; d
           fallClock.flash = el;
         }}
         aria-hidden className="pointer-events-none absolute inset-0 bg-[#05020c]" style={{ opacity: 1 }} />
+      {/* Shown only while the fall waits for its assets. */}
+      <p
+        ref={(el) => {
+          fallClock.status = el;
+        }}
+        aria-hidden
+        className="pointer-events-none absolute inset-0 grid place-items-center font-mono text-xs tracking-[0.35em] text-white/60 uppercase transition-opacity duration-500"
+      >
+        Opening the portal…
+      </p>
       <p className="sr-only" role="status">
         Falling through the dimensions into Kamalan&apos;s world. Press Escape to skip.
       </p>

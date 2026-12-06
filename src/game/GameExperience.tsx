@@ -14,8 +14,8 @@ import { resetRuntime, rt, useGame } from "./state";
 import { cars } from "./vehicles";
 import DimensionalFall from "@/experience/DimensionalFall";
 import { opening, startLanding } from "./landing";
-import { offerIdentity, openSuitSelector } from "./suits";
-import { seq } from "./suitup/seq";
+import { offerIdentity, openSuitSelector, suitSwap } from "./suits";
+import { resetSeq, seq } from "./suitup/seq";
 import { way } from "./Wayfinding";
 
 const QUALITY: Record<Capability["level"], GameQuality> = {
@@ -45,7 +45,11 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
     // Dev-only inspection hook for automated play tests.
     (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way };
     const [x, z] = cityPlacement("arrival").viewpoint;
+    // Fresh start on every mount (cold or warm): no stale cinematic, time scale or input.
     resetRuntime(x, z);
+    resetSeq();
+    suitSwap.active = false;
+    resetPad();
     const story = entry === "universe";
     useGame.setState({
       phase: story ? (capability.reducedMotion ? "play" : "fall") : "select",
@@ -56,12 +60,20 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
       mode: "ground",
       nearby: null,
       nearCar: false,
+      cinematic: false,
+      seq: null,
+      seqBeat: -1,
+      seqLocked: 0,
     });
     useWorld.setState({ ...useWorld.getInitialState(), quality: capability.level, reducedMotion: capability.reducedMotion });
+    // Backgrounding the tab drops held keys and touches, so nothing keeps moving on return.
+    const onHidden = () => document.hidden && resetPad();
+    document.addEventListener("visibilitychange", onHidden);
     const prev = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
     root.current?.focus();
     return () => {
+      document.removeEventListener("visibilitychange", onHidden);
       document.documentElement.style.overflow = prev;
       resetPad();
       disposeExhibitTextures();

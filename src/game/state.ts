@@ -108,4 +108,7 @@ export function resetRuntime(x = 0, z = 10) {
   rt.car = -1;
   rt.cine.t = 1;
   rt.cine.cool = 0;
+  rt.timeScale = 1;
+  rt.ropeLength = 0;
+  rt.lookIdle = 0;
 }

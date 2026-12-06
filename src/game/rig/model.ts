@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { type Object3D, PMREMGenerator, type Vector3 } from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -44,8 +44,13 @@ export function fitModel(scene: Object3D, hero: HeroDef, human?: HumanBuild): He
 }
 
 /** Loads (once) and clones the hero's rigged model, normalised to the hero's height. */
-export function useHeroModel(hero: HeroDef): HeroModel | null {
+/** `onFail` lets a cinematic that waits for the model go ahead without it when loading fails. */
+export function useHeroModel(hero: HeroDef, onFail?: () => void): HeroModel | null {
   const [model, setModel] = useState<HeroModel | null>(null);
+  const fail = useRef(onFail);
+  useEffect(() => {
+    fail.current = onFail;
+  }, [onFail]);
   useEffect(() => {
     if (hero.model === "procedural:human") {
       // Built in code; resolved on a microtask like a loaded model.
@@ -69,7 +74,10 @@ export function useHeroModel(hero: HeroDef): HeroModel | null {
         });
         setModel(fitModel(scene, hero));
       })
-      .catch((e) => console.error(`hero model failed: ${hero.model}`, e));
+      .catch((e) => {
+        console.error(`hero model failed: ${hero.model}`, e);
+        if (alive) fail.current?.();
+      });
     return () => {
       alive = false;
       scene = null;
