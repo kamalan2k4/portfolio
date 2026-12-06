@@ -166,14 +166,14 @@ check((await panel.textContent()).includes("Test Listener's Spotify") && popups 
 await panel.getByRole("button", { name: "Log out" }).click();
 check(await panel.getByRole("button", { name: "Connect Spotify" }).isVisible(), "log out: back to Connect Spotify");
 
-// A free account: the Premium notice, search still works, mass playlist on offer.
+// A free account: the Premium notice, search still works, preview mode on offer.
 product = "free";
 const popup2P = page.waitForEvent("popup");
 await panel.getByRole("button", { name: "Connect Spotify" }).click();
 await (await popup2P).waitForEvent("close", { timeout: 10000 }).catch(() => {});
 await page.waitForTimeout(800);
 const txt = await panel.textContent();
-check(/Premium/.test(txt) && (await panel.getByRole("button", { name: "Switch to the mass playlist" }).isVisible()), "free account: Premium notice and the mass playlist offered");
+check(/Premium/.test(txt) && (await panel.getByRole("button", { name: "Switch to preview mode" }).isVisible()), "free account: Premium notice and preview mode offered");
 await page.screenshot({ path: `${out}/sp6_free.png` });
 
 await browser.close();

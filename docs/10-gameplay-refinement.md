@@ -301,3 +301,9 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
     - The avatar's smile morph.
     - Film-hook additions: `seqRate`, `salute`, `smile`, `look`.
   - Recording: `scripts/trailer/record-stark.mjs`, then `encode.py --silent`. The output is `docs/trailers/stark-tower.mp4`, kept out of deploys like the others.
+- **G17 Music back to Spotify's own player (user's choice): done.**
+  - The YouTube "mass & swag" list (G14) is removed. YouTube requires its video to stay on screen, so it couldn't keep playing with the panel closed. The user preferred Spotify's player, which keeps playing in the background.
+  - The default is `PreviewPlayer.tsx` again: Spotify's embed. It stays mounted off-screen when the panel closes, so the music carries on, with a play/pause chip by the Music button.
+  - Pasting a Spotify song, album or playlist link plays it at once, no Enter needed. Song search works only if `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` are set on the server; otherwise the panel asks for a link.
+  - Visitors signed in to Spotify in that browser hear full songs; everyone else hears Spotify's 30-second previews.
+  - Test: `scripts/universe-music.mjs` (pick → closes → still playing 8 s later; pasted link plays).
