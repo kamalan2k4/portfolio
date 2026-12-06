@@ -16,6 +16,7 @@ import { opening } from "./landing";
 import { dropPose, LAND3_DROP, land3Pose } from "./human/scriptedPoses";
 import { avatar, seq, seqTargets } from "./suitup/seq";
 import { director } from "./stunts/director";
+import { ctl } from "./motion/adapters";
 
 const damp = (c: number, t: number, rate: number, dt: number) => c + (t - c) * (1 - Math.exp(-rate * dt));
 
@@ -138,6 +139,9 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
         // Lean into the arc.
         pitch = Math.max(-0.6, Math.min(0.6, -rt.vel.y * 0.02));
         roll = Math.max(-0.5, Math.min(0.5, (rt.vel.x * Math.cos(rt.yaw) - rt.vel.z * Math.sin(rt.yaw)) * -0.02));
+        // Device tilt: lean into the side he's steering to, tuck forward or pull back.
+        roll -= ctl.lean * 0.3;
+        pitch += ctl.tiltPitch * 0.3;
       } else if (rt.mode === "zip") {
         w.aimRight = 1;
         w.leap = 0.6;
@@ -164,6 +168,11 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
         if (flipping) w.tuck = 1;
         else w.leap = rt.vel.y < -6 ? 0.9 : 0.6;
         rate = flipping ? 16 : 10;
+        if (rt.mode === "air" && hero.id === "spiderman") {
+          // Tilt posture: forward dives head-first, back pulls up, sideways leans.
+          pitch = ctl.tiltPitch > 0 ? ctl.tiltPitch * 0.75 : ctl.tiltPitch * 0.45;
+          roll = -ctl.lean * 0.4;
+        }
       }
       if (hero.id === "ironman" && rt.attackT < 0.35) {
         w.aimRight = 1;

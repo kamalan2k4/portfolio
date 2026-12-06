@@ -129,4 +129,68 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
   - Known limits:
     - The walk stays on the pad. There are no stairs down into the tower, so he finishes on the helipad.
     - In the helmet close-up, the helmet's inner collar geometry reads as overexposed bright-yellow slabs under the lifted helmet.
+- **G8 Mobile motion controls: done (validated in simulation only, see the note below).**
+  - Architecture (`src/game/motion/`):
+    - One central set of sensor listeners, outside React (`sensors.ts`). The pipeline:
+      1. DeviceOrientation β/γ gives gravity in the device frame.
+      2. Screen correction for portrait, both landscapes and upside-down.
+      3. Tilt relative to the calibrated neutral.
+      4. Frame-rate-independent filtering.
+      5. Dead zone (4°) and full-input range (30°).
+      6. Sensitivity and inversion.
+      7. An ease-in ramp gives `motion.out`.
+    - The compass (α) is never used, so it can't drift.
+    - Readings are processed once a frame from the game loop. No React render happens per reading.
+  - Calibration:
+    - "Hold your phone comfortably" captures a steady 0.7 s window (standard deviation under 1.5°) as neutral. An unsteady hold is accepted after 3 s.
+    - RECENTER CONTROLS sits as a button above the stick and in settings.
+    - An orientation change, or a return after more than 10 s away, recalibrates on its own.
+  - Character adapters (`adapters.ts`) feed the same fixed-step physics through one `ctl` layer:
+    - Iron Man flying: left/right banks and curves the path. Forward pitches into a dive, back into a climb. Levelled out, he holds course and speed; he never stops, snaps or teleports.
+    - Spider-Man airborne or swinging: tilt steers the swing and air control within the existing limits, leans the body, and biases the next anchor to that side. Forward tilt dives.
+    - Spider-Man's back tilt is a pull-up that redirects speed, never adds it. It has a fixed budget per airborne phase (0.55 rad), so it can't become a glide. Webs still need a real facade.
+    - Grounded heroes: tilt turns the heading while moving. In Motion mode, forward/back tilt walks; with no tilt he stands still. Rooftop support and collisions are unchanged.
+    - Wall climb, wall run, perch and zip ignore the tilt, so there are no accidental dives.
+    - The stick always wins where it's touched (predictable Hybrid priority).
+    - The avatar leans and pitches with the tilt. The camera banks by the player's setting.
+  - Stunt director:
+    - Motion banking, dives and climbs drive the real physics, so the same director shots trigger when eligible. A hard bank at speed playing the iron-turn shot is tested.
+    - During a shot, steering keeps 40% influence.
+    - The stunt-frequency setting scales automatic shot chance (Off/Low/Normal/High). Manual shots always play.
+  - Shake (opt-in, off by default): a double shake is two peaks over 17 m/s² of linear acceleration, 0.12–0.7 s apart, followed by a 2.5 s cooldown.
+    - Iron Man in flight: a 1.4 s boost.
+    - Spider-Man in the air: a trick when he isn't already mid-trick, with no added lift.
+    - Ignored outside play and during shots.
+  - Modes and UI (`hud/MotionUi.tsx`):
+    - Control modes: Touch, Motion (the joystick steps aside, action buttons stay) and Hybrid (recommended, the default once enabled).
+    - Touch devices get a one-time offer. Later visits get a "Tap to resume motion controls" chip, which recalibrates without replaying the tutorial.
+    - The onboarding:
+      1. YOUR DEVICE IS NOW YOUR CONTROLLER.
+      2. Pilot interface, sensor detection and screen orientation.
+      3. Calibration.
+      4. FLIGHT CONTROLS ONLINE.
+      5. Animated phone illustrations with instructions for the current hero.
+      6. A live practice gauge that ticks left/right/forward/back while the hero stays put.
+    - The onboarding is skippable at any point.
+    - The settings block (the ⚙ button on touch, in Controls & settings) has: mode, recenter, horizontal/vertical sensitivity, smoothing, dead zone, full-tilt range, camera bank, inversions, shake and stunt frequency.
+  - Permissions and lifecycle:
+    - The iOS `requestPermission` is called inside the tap.
+    - Sensor availability is verified by waiting for a real reading. Denied or missing sensors get a one-line explanation, touch stays fully working, and nothing is skipped.
+    - Steering is suspended during every cinematic, menu and the onboarding. Afterwards stale input is cleared and control eases back in over 0.6 s.
+    - Backgrounding neutralises input. Only preferences are saved (`ku.motion.v1`), never live input or calibration. Leaving the game detaches the listeners.
+  - Tests:
+    - `src/game/motion/motion.test.ts` (16 tests): gravity, all four screen rotations, wheel tilt not reading as pitch, dead zone and range, frame-rate-independent smoothing, shake versus walking and jolts, and every adapter case.
+    - `scripts/universe-motion.mjs`, 46 checks on an emulated phone with simulated DeviceOrientation/DeviceMotion events through the real pipeline:
+      - offer, onboarding and practice with no movement; neutral and dead zone
+      - Hybrid versus Motion walking and steering; a rooftop crossing that falls only past the edge
+      - Iron Man: neutral hold, left/right, dive, climb, both combined turns, gentle versus strong, the iron-turn shot, collisions, stick priority
+      - shake off by default and the opt-in boost
+      - Spider-Man: dive, pull-up limits (energy and altitude), swing steering, no web without an anchor
+      - the suit cinematic and the helipad with steering suspended, then the ease-back
+      - recenter, background/resume, orientation change, landscape (angle 90), revisit and resume, denied and unsupported sensors
+    - All 46 checks passed on 5 of the last 7 runs. The two exceptions:
+      - Two checks failed on test timing (a frame hitch counted as a jump, and drift measured after control had resumed). Both were fixed in the script.
+      - One run missed the iron-turn shot once. The script now logs the director's refusal reason if it happens again.
+    - Full regression (swing, signature, stunts, transform, helipad, physics, stability, suits) and vitest all pass.
+  - **Not done: physical-device testing.** Validation used Chrome's mobile emulation with simulated sensor events. No real Android or iOS phone was used, so the iOS permission prompt, real sensor noise and the dead-zone/range tuning by hand still need a pass on actual devices.
 - Music player: type-to-search (needs `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`), plays, closes, keeps playing. Done.

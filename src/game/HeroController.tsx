@@ -19,6 +19,9 @@ import { reducedMotion as suitMotion, stepSuitSwap, stepTransform, suitSwap, tra
 import { seq, seqCamera, startSeq, stepSeq } from "./suitup/seq";
 import { onHelipad, PAD } from "./suitup/dock";
 import { cancelShot, director, directorCamera, requestShot, stepDirector, stuntHooks } from "./stunts/director";
+import { ctl, updateControls } from "./motion/adapters";
+import { STUNT_FREQ, useMotionPrefs } from "./motion/prefs";
+import { motion, stepMotion, takeShake } from "./motion/sensors";
 
 const UP = new Vector3(0, 1, 0);
 const v1 = new Vector3();
@@ -152,7 +155,7 @@ function findAnchor(out: Vector3) {
       const ahead = forward / flat;
       if (ahead < 0.15) continue; // never behind him
       // Far enough down the street that the arc carries him forward, not into the wall beside him.
-      const score = ahead * 2 + Math.min(forward, 36) / 10 - Math.abs(above - 24) / 12 - Math.abs(hit.dist - 42) / 25 - Math.abs(side) * 0.6 + Math.min(clear, 12) / 12;
+      const score = ahead * 2 + Math.min(forward, 36) / 10 - Math.abs(above - 24) / 12 - Math.abs(hit.dist - 42) / 25 - Math.abs(side - ctl.anchorBias) * 0.6 + Math.min(clear, 12) / 12;
       if (score > best) {
         best = score;
         out.copy(hitP);
@@ -302,7 +305,7 @@ function subStep(h: number, hero: HeroId) {
     // fairly head-on: brushing a facade at speed slides along it and the swing carries on.
     const hs = Math.hypot(rt.vel.x, rt.vel.z); // along the wall (the into-wall part is gone)
     const headOn = into < 0 && -into > 0.6 * Math.hypot(hs, into);
-    const sticky = hero === "spiderman" && (rt.mode === "air" || rt.mode === "swing" || rt.mode === "zip" || (rt.mode === "ground" && pad.sprint && pad.move.y > 0));
+    const sticky = hero === "spiderman" && (rt.mode === "air" || rt.mode === "swing" || rt.mode === "zip" || (rt.mode === "ground" && ctl.sprint && ctl.move.y > 0));
     // A glancing hit at speed on a tall wall: run along it.
     if (sticky && !headOn && hs >= 12 && wallTop(c.nx, c.nz) > rt.pos.y + 3) {
       rt.mode = "wallrun";
@@ -341,7 +344,7 @@ function subStep(h: number, hero: HeroId) {
 
 /** Desired horizontal velocity from the stick, relative to the camera. */
 function wish(speed: number, out: Vector3) {
-  out.set(0, 0, 0).addScaledVector(camF, pad.move.y).addScaledVector(camR, pad.move.x);
+  out.set(0, 0, 0).addScaledVector(camF, ctl.move.y).addScaledVector(camR, ctl.move.x);
   const l = out.length();
   if (l > 1) out.divideScalar(l);
   return out.multiplyScalar(speed);
@@ -356,7 +359,7 @@ function faceToward(dx: number, dz: number, rate: number, dt: number) {
 
 function onFootStep(dt: number, hero: HeroId) {
   const s = STATS[hero];
-  const speed = pad.sprint ? s.sprint : s.run;
+  const speed = ctl.sprint ? s.sprint : s.run;
   const w = wish(speed, v1);
   // Planted in a hero landing: hold it for a beat before moving off.
   if (rt.mode === "ground" && rt.landing > 0.55) w.set(0, 0, 0);
@@ -380,7 +383,7 @@ function onFootStep(dt: number, hero: HeroId) {
   rt.vel.y -= G * dt;
   if (takeTap("jump")) {
     if (rt.mode === "ground") {
-      rt.vel.y = s.jump * (pad.sprint ? 1.12 : 1);
+      rt.vel.y = s.jump * (ctl.sprint ? 1.12 : 1);
       rt.mode = "air";
       rt.grounded = false;
       rt.jumps = 1;
@@ -422,7 +425,7 @@ function swingStep(dt: number) {
   rt.vel.addScaledVector(tang, SWING_STEER * dt);
   // Pumping: pushing forward along his own motion through the bottom of the arc.
   const sp = rt.vel.length();
-  if (below && pad.move.y > 0 && sp > 1 && sp < 34) rt.vel.addScaledVector(v2.copy(rt.vel).divideScalar(sp), SWING_PUMP * pad.move.y * dt);
+  if (below && ctl.move.y > 0 && sp > 1 && sp < 34) rt.vel.addScaledVector(v2.copy(rt.vel).divideScalar(sp), SWING_PUMP * ctl.move.y * dt);
   // Air drag, and a hard cap.
   rt.vel.multiplyScalar(1 - 0.02 * dt);
   if (sp > SWING_MAX) rt.vel.multiplyScalar(SWING_MAX / sp);
@@ -471,11 +474,52 @@ function constrainRope() {
   }
 }
 
+/**
+ * Iron Man's tilt flight: the heading turns with the bank (applied to the camera yaw), and
+ * pitch sets the climb angle along it. Levelled out he holds his course at cruise; from a
+ * hover, a forward tilt eases him into a dive forward and a back tilt lifts him straight up.
+ */
+function tiltFlight(out: Vector3) {
+  const p = ctl.pitch;
+  const cruising = Math.hypot(rt.vel.x, rt.vel.z) > 6;
+  if (!cruising && p < 0) out.set(0, -p, 0);
+  else if (cruising || p > 0.05) {
+    const ang = p > 0 ? -p * 0.95 : -p * 0.8;
+    out.copy(camF).multiplyScalar(Math.cos(ang)).addScaledVector(UP, Math.sin(ang));
+    if (!cruising) out.multiplyScalar(p);
+  } else out.set(0, 0, 0);
+}
+
+/**
+ * Spider-Man's tilt in the air. Forward: a steeper, aerodynamic descent (gravity-like, no
+ * speed from nowhere). Back: a pull-up that turns some forward speed into climb, keeping the
+ * total speed the same, so it can't become flight.
+ */
+const PULL_BUDGET = 0.55; // rad of velocity redirection per airborne phase
+function tiltAir(dt: number) {
+  if (ctl.dive > 0 && rt.vel.y < 6) rt.vel.y -= ctl.dive * 6 * dt;
+  // A fixed redirection budget per airborne phase: a real pull-up, never a sustained glide.
+  if (ctl.pull > 0 && rt.vel.y < 5 && ctl.pullUsed < PULL_BUDGET) {
+    const h = Math.hypot(rt.vel.x, rt.vel.z);
+    if (h > 2) {
+      const sp = Math.hypot(h, rt.vel.y);
+      const turn = Math.min(PULL_BUDGET - ctl.pullUsed, ctl.pull * 2.2 * dt);
+      ctl.pullUsed += turn;
+      const ang = Math.min(0.6, Math.atan2(rt.vel.y, h) + turn);
+      const nh = sp * Math.cos(ang);
+      rt.vel.x *= nh / h;
+      rt.vel.z *= nh / h;
+      rt.vel.y = sp * Math.sin(ang);
+    }
+  }
+}
+
 function flyStep(dt: number) {
-  const boost = pad.sprint;
+  const boost = ctl.sprint;
   let speed = boost ? 78 : 26;
   // Fly where the camera looks; strafe and climb on top.
-  v1.set(0, 0, 0).addScaledVector(look, pad.move.y).addScaledVector(camR, pad.move.x * 0.8);
+  v1.set(0, 0, 0).addScaledVector(look, ctl.move.y).addScaledVector(camR, ctl.move.x * 0.8);
+  if (ctl.flight) tiltFlight(v1);
   v1.y += (pad.up ? 1 : 0) - (pad.down ? 1 : 0);
   if (transform.pending) {
     // A suit change is waiting: guide him to the island, then straight down to land on it.
@@ -538,7 +582,7 @@ function ironShots(rawDt: number) {
   ironWatch.heading = heading;
   if (rt.mode === "fly") {
     // Boost: hitting the afterburner from cruising speed.
-    if (pad.sprint && !ironWatch.sprint && sp > 12 && sp < 45) requestShot("iron-boost");
+    if (ctl.sprint && !ironWatch.sprint && sp > 12 && sp < 45) requestShot("iron-boost");
     // A hard, sustained bank at speed.
     ironWatch.turnFor = hs > 28 && Math.abs(turn) > 1.3 ? ironWatch.turnFor + rawDt : 0;
     if (ironWatch.turnFor > 0.25) {
@@ -553,14 +597,14 @@ function ironShots(rawDt: number) {
       requestShot("iron-land");
     }
   }
-  ironWatch.sprint = pad.sprint;
+  ironWatch.sprint = ctl.sprint;
 }
 
 function wallStep(dt: number) {
   const n = rt.wallNormal;
   // Climb with forward, shimmy sideways along the wall.
   const side = v1.set(n.z, 0, -n.x);
-  rt.vel.set(0, pad.move.y * 9 * (pad.sprint ? 1.6 : 1), 0).addScaledVector(side, -pad.move.x * 6);
+  rt.vel.set(0, ctl.move.y * 9 * (ctl.sprint ? 1.6 : 1), 0).addScaledVector(side, -ctl.move.x * 6);
   rt.pos.addScaledVector(rt.vel, dt);
   // Stay pressed to the wall; if there is no wall any more, we reached the roof edge.
   rt.pos.addScaledVector(n, -0.08);
@@ -583,7 +627,7 @@ function wallStep(dt: number) {
     sfx.whoosh(0.8);
   }
   const floor = surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y);
-  if (rt.pos.y <= floor && pad.move.y < 0) {
+  if (rt.pos.y <= floor && ctl.move.y < 0) {
     rt.pos.y = floor;
     land(0);
   }
@@ -623,7 +667,7 @@ function wallRunStep(dt: number) {
   rt.vel.z -= n.z * out;
   let hs = Math.hypot(rt.vel.x, rt.vel.z);
   // Holding forward keeps the pace up; otherwise friction slows him.
-  const keep = pad.move.y > 0.3 ? 0.04 : 0.35;
+  const keep = ctl.move.y > 0.3 ? 0.04 : 0.35;
   rt.vel.x *= 1 - keep * dt;
   rt.vel.z *= 1 - keep * dt;
   hs = Math.hypot(rt.vel.x, rt.vel.z);
@@ -720,7 +764,7 @@ function perchStep(dt: number) {
   rt.perchT += dt;
   rt.vel.set(0, 0, 0);
   const o = rt.perchOut;
-  if (takeTap("jump") || (pad.move.y > 0.6 && rt.perchT > 0.6)) {
+  if (takeTap("jump") || (ctl.move.y > 0.6 && rt.perchT > 0.6)) {
     rt.mode = "air";
     rt.grounded = false;
     rt.vel.set(o.x * 9, 4.5, o.z * 9);
@@ -730,7 +774,7 @@ function perchStep(dt: number) {
     rt.webCool = 0.5;
     return;
   }
-  if (pad.move.y < -0.5 && rt.perchT > 0.3) standUp();
+  if (ctl.move.y < -0.5 && rt.perchT > 0.3) standUp();
 }
 
 function standUp() {
@@ -752,6 +796,7 @@ function physicsStep(h: number, hero: HeroId) {
     case "ground":
     case "air":
       onFootStep(h, hero);
+      if (hero === "spiderman" && rt.mode === "air") tiltAir(h);
       // Holding jump in the air fires a web, when there's something to attach to.
       if (hero === "spiderman" && rt.mode === "air" && pad.jumpHeld && rt.vel.y < 4) shootWeb();
       moveAndCollide(h, hero);
@@ -896,6 +941,29 @@ export function HeroController() {
     camR.set(-camF.z, 0, camF.x);
     look.set(-Math.sin(rt.camYaw) * Math.cos(rt.camPitch), Math.sin(rt.camPitch), -Math.cos(rt.camYaw) * Math.cos(rt.camPitch));
 
+    // --- device tilt: suspended during cinematics, menus and the onboarding; eases back in ---
+    stepMotion(Math.min(rawDt, 0.1), playing && !motion.hold);
+    director.frequency = STUNT_FREQ[useMotionPrefs.getState().stunts];
+    // Stunt shots keep a gentle share of the steering while time crawls.
+    updateControls(hero, rt.mode, useMotionPrefs.getState().mode, Math.hypot(rt.vel.x, rt.vel.z), director.active ? 0.4 : 1, Math.min(rawDt, 0.1));
+    if (ctl.yawRate !== 0 && playing) {
+      rt.camYaw += ctl.yawRate * dt;
+      camF.set(-Math.sin(rt.camYaw), 0, -Math.cos(rt.camYaw));
+      camR.set(-camF.z, 0, camF.x);
+      look.set(-Math.sin(rt.camYaw) * Math.cos(rt.camPitch), Math.sin(rt.camPitch), -Math.cos(rt.camYaw) * Math.cos(rt.camPitch));
+    }
+    if (rt.mode !== "air") ctl.pullUsed = 0;
+    if (takeShake() && playing && !director.active) {
+      // Double shake (opt-in): Iron Man's afterburner, or Spider-Man's aerial trick.
+      if (hero === "ironman" && rt.mode === "fly") {
+        ctl.boostT = 1.4;
+        sfx.whoosh(1);
+      } else if (hero === "spiderman" && (rt.mode === "air" || rt.mode === "swing") && rt.stunt.t >= 1) {
+        stunt(3, 0.9);
+        sfx.whoosh(0.8);
+      }
+    }
+
     if (playing) {
       // --- vehicles: enter / leave ---
       const near = rt.mode !== "drive" ? nearestCar(rt.pos, 9) : -1;
@@ -985,7 +1053,7 @@ export function HeroController() {
     rt.landing = Math.max(0, rt.landing - dt * 1.6);
     fx.web.on = rt.mode === "swing" || rt.mode === "zip";
     fx.web.to.copy(rt.mode === "swing" ? rt.anchor : rt.zipTarget);
-    stepCars(dt, rt.pos, rt.mode === "drive" && playing ? { throttle: pad.move.y, steer: pad.move.x, brake: pad.jumpHeld, boost: pad.sprint } : null, (p, power) => explode(p, power));
+    stepCars(dt, rt.pos, rt.mode === "drive" && playing ? { throttle: ctl.move.y, steer: ctl.move.x, brake: pad.jumpHeld, boost: ctl.sprint } : null, (p, power) => explode(p, power));
     stepFx(dt);
     rt.speed = rt.vel.length();
 
@@ -1006,8 +1074,8 @@ export function HeroController() {
       driving: Boolean(car) && playing,
       bike: Boolean(car && isBike(car)),
       carSpeed: car?.speed ?? 0,
-      throttle: pad.move.y,
-      steer: pad.move.x,
+      throttle: ctl.move.y,
+      steer: ctl.move.x,
       dt: rawDt,
       nearbyCar: honker >= 0 ? v2.set(cars[honker].x, cars[honker].y + 1, cars[honker].z) : null,
     });
@@ -1129,13 +1197,13 @@ function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero
   }
   // Auto-follow behind the direction of travel when the player isn't steering the camera.
   const moving = Math.hypot(rt.vel.x, rt.vel.z) > 6;
-  if (rt.lookIdle > 1.2 && moving && (rt.mode === "swing" || rt.mode === "fly" || rt.mode === "drive" || rt.mode === "zip" || rt.mode === "wallrun")) {
+  if (rt.lookIdle > 1.2 && moving && ctl.yawRate === 0 && (rt.mode === "swing" || rt.mode === "fly" || rt.mode === "drive" || rt.mode === "zip" || rt.mode === "wallrun")) {
     const goal = Math.atan2(-rt.vel.x, -rt.vel.z);
     const diff = Math.atan2(Math.sin(goal - rt.camYaw), Math.cos(goal - rt.camYaw));
     rt.camYaw += diff * Math.min(1, dt * 1.5);
   }
   const riding = rt.mode === "drive" && rt.car >= 0 && isBike(cars[rt.car]);
-  const baseDist = riding ? 5.6 : rt.mode === "drive" ? 8.5 : rt.mode === "fly" ? 6 + Math.min(6, speed * 0.06) : rt.mode === "swing" ? 7 : rt.mode === "wall" || rt.mode === "wallrun" ? 6 : pad.sprint ? 5.2 : 4.4;
+  const baseDist = riding ? 5.6 : rt.mode === "drive" ? 8.5 : rt.mode === "fly" ? 6 + Math.min(6, speed * 0.06) : rt.mode === "swing" ? 7 : rt.mode === "wall" || rt.mode === "wallrun" ? 6 : ctl.sprint ? 5.2 : 4.4;
   const dist = baseDist * pad.zoom;
   const shoulder = (rt.mode === "fly" && speed > 30 ? 0 : rt.mode === "drive" ? 0 : 0.6) * Math.min(1, pad.zoom);
   target.copy(rt.pos).addScaledVector(UP, riding ? 1.45 : rt.mode === "drive" ? 1.6 : 1.55);
@@ -1164,7 +1232,9 @@ function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero
   // Dutch tilt while swinging; speed widens the lens.
   const lateral = rt.vel.x * Math.cos(rt.camYaw) - rt.vel.z * Math.sin(rt.camYaw);
   const roll = rt.mode === "swing" ? Math.max(-0.25, Math.min(0.25, lateral * 0.012)) : rt.mode === "fly" ? Math.max(-0.15, Math.min(0.15, lateral * 0.004)) : 0;
-  camState.roll += (roll - camState.roll) * Math.min(1, dt * 3);
+  // Bank with the device tilt (the player's camera-banking setting).
+  const bank = rt.mode === "fly" || rt.mode === "swing" || rt.mode === "air" ? ctl.lean * 0.12 * useMotionPrefs.getState().bank : 0;
+  camState.roll += (roll + bank - camState.roll) * Math.min(1, dt * 3);
   camera.rotateZ(camState.roll);
   const fov = (rt.timeScale < 0.9 ? 55 : 62) + Math.min(24, speed * (hero === "ironman" ? 0.3 : 0.45));
   camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);

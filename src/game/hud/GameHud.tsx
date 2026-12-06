@@ -21,6 +21,7 @@ import { SuitUi } from "./SuitUi";
 import { SuitupHud } from "./SuitupHud";
 import { HeroHud } from "./HeroHud";
 import { MusicPlayer } from "./MusicPlayer";
+import { MotionLayer, MotionSettings } from "./MotionUi";
 
 const btn = "btn btn-ghost min-h-11 gap-2 bg-black/50 px-3 backdrop-blur-md sm:px-4";
 
@@ -70,6 +71,7 @@ function HudBody({ touch, onExit, teleport }: { touch: boolean; onExit: () => vo
       <SlowMo />
       <Cinematic />
       {touch && overlay === "none" && <TouchControls hero={heroId} />}
+      {touch && overlay === "none" && suitUi === "none" && <MotionLayer />}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:p-4">
         <div className="pointer-events-auto flex items-center gap-2">
           <button type="button" className={btn} onClick={openSuitSelector} style={{ borderColor: hero.accent }} title="Change suit (T)">
@@ -88,8 +90,9 @@ function HudBody({ touch, onExit, teleport }: { touch: boolean; onExit: () => vo
             NOVA
           </button>
           <SoundToggle className={`${btn} w-11 justify-center px-0`} />
-          <button type="button" className={`${btn} hidden sm:inline-flex`} onClick={() => open("help")}>
-            ?<span className="sr-only">Controls help</span>
+          <button type="button" className={touch ? `${btn} w-11 justify-center px-0` : `${btn} hidden sm:inline-flex`} onClick={() => open("help")}>
+            {touch ? "⚙" : "?"}
+            <span className="sr-only">Controls and settings</span>
           </button>
           <button type="button" className="btn btn-primary min-h-11 px-4" onClick={onExit}>
             Exit
@@ -423,8 +426,9 @@ function GameHelp({ touch }: { touch: boolean }) {
       <SheetHeader id="gamehelp-title" eyebrow={hero.name} title="Controls & settings" onClose={close} />
       <div className="space-y-4 overflow-y-auto p-5 text-sm">
         <Settings />
+        {touch && <MotionSettings />}
         {touch ? (
-          <p>Left stick to move (push all the way to sprint). Drag anywhere to look. The buttons on the right change with your hero: jump or swing, attack, fly up and down, drive, and open districts.</p>
+          <p>Left stick to move (push all the way to sprint). Drag anywhere to look. The buttons on the right change with your hero: jump or swing, attack, fly up and down, drive, and open districts. With motion controls on, tilt the phone to steer, fly and swing.</p>
         ) : (
           <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2">
             {hero.controls.map(([k, v]) => (

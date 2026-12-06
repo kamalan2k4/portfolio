@@ -53,6 +53,8 @@ export const director = {
   disabled: false,
   /** Dev and tests: ignore chance (still honours every other rule). */
   always: false,
+  /** Automatic-shot chance multiplier (the player's stunt frequency; 0 turns them off). */
+  frequency: 1,
   /** Shot state: the framing basis captured at the start (forward, right), the mid-air web
    *  shot's progress, the predicted landing point, and the boost glow. */
   fwd: new Vector3(0, 0, -1),
@@ -107,7 +109,8 @@ export function requestShot(id: ShotId, opts: Request = {}): boolean {
   if (director.active && SHOTS[director.active].priority >= def.priority && !opts.force) return refuse(`${director.active} is playing`);
   if (!opts.manual && rt.cine.cool > 0) return refuse("global cooldown");
   if ((director.cool[id] ?? 0) > 0 && !opts.force) return refuse("shot cooldown");
-  if (!opts.manual && !director.always && Math.random() > def.chance) return refuse("chance");
+  if (!opts.manual && !director.always && director.frequency <= 0) return refuse("frequency off");
+  if (!opts.manual && !director.always && Math.random() > def.chance * director.frequency) return refuse("chance");
   // Framing basis: the direction of travel (or facing, when slow).
   const hs = Math.hypot(rt.vel.x, rt.vel.z);
   if (hs > 2) director.fwd.set(rt.vel.x / hs, 0, rt.vel.z / hs);

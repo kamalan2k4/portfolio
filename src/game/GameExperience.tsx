@@ -20,6 +20,10 @@ import { resetSeq, seq, skipSeq } from "./suitup/seq";
 import { PAD, UNITS, WALK } from "./suitup/dock";
 import { director, endShot } from "./stunts/director";
 import { way } from "./Wayfinding";
+import { ctl, resetControls } from "./motion/adapters";
+import { useMotionPrefs } from "./motion/prefs";
+import { motion, recenter, resetMotionInput } from "./motion/sensors";
+import { startMotion, stopMotion, useMotionUi } from "./motion/ui";
 
 const QUALITY: Record<Capability["level"], GameQuality> = {
   high: { dpr: [1, 1.75], antialias: true, texScale: 1, bloom: true },
@@ -46,7 +50,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
 
   useEffect(() => {
     // Dev-only inspection hook for automated play tests.
-    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way, director, suits: { chooseSuit, transform, skipSeq, reducedMotion: suitMotionPref, suitSwap }, dock: { PAD, WALK, UNITS }, city: { buildings, supportBelow } };
+    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way, director, suits: { chooseSuit, transform, skipSeq, reducedMotion: suitMotionPref, suitSwap }, dock: { PAD, WALK, UNITS }, city: { buildings, supportBelow }, motion: { motion, ctl, prefs: useMotionPrefs, ui: useMotionUi, recenter, startMotion } };
     const [x, z] = cityPlacement("arrival").viewpoint;
     // Fresh start on every mount (cold or warm): no stale cinematic, time scale or input.
     resetRuntime(x, z);
@@ -56,6 +60,8 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
     resetTransform();
     suitSwap.active = false;
     resetPad();
+    resetMotionInput();
+    resetControls();
     const story = entry === "universe";
     useGame.setState({
       phase: story ? (capability.reducedMotion ? "play" : "fall") : "select",
@@ -82,6 +88,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
       document.removeEventListener("visibilitychange", onHidden);
       document.documentElement.style.overflow = prev;
       resetPad();
+      stopMotion();
       disposeExhibitTextures();
       if (document.pointerLockElement) document.exitPointerLock();
       useWorld.setState(useWorld.getInitialState());

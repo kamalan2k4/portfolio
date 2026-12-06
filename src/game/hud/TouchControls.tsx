@@ -4,6 +4,8 @@ import { useRef } from "react";
 import type { HeroId } from "../heroes";
 import { pad, type Tap } from "../input";
 import { useGame } from "../state";
+import { useMotionPrefs } from "../motion/prefs";
+import { useMotionUi } from "../motion/ui";
 
 /**
  * Touch layout: left thumb joystick (sprint at full tilt), drag anywhere else to look,
@@ -16,10 +18,14 @@ export function TouchControls({ hero }: { hero: HeroId }) {
   const nearby = useGame((s) => s.nearby);
   const canPerch = useGame((s) => s.canPerch);
   const driving = mode === "drive";
+  // Motion mode: the tilt moves him, so the stick steps aside (Hybrid keeps both).
+  const controlMode = useMotionPrefs((s) => s.mode);
+  const motionStatus = useMotionUi((s) => s.status);
+  const tiltOnly = controlMode === "motion" && motionStatus === "live";
   return (
     <>
       <LookSurface />
-      <Joystick />
+      {!tiltOnly && <Joystick />}
       <div className="pointer-events-none absolute right-3 bottom-4 flex flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)] sm:right-6 sm:bottom-6">
         <div className="flex gap-3">
           {nearby && !driving && <ActionButton label="Open" tap="interact" small />}
