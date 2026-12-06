@@ -6,6 +6,7 @@ import type { Capability } from "@/world/quality";
 import { disposeExhibitTextures } from "@/world/scene/exhibitTexture";
 import { useWorld } from "@/world/store";
 import { cityPlacement } from "./city/CityDistricts";
+import { buildings, supportBelow } from "./city/layout";
 import GameScene, { type GameQuality } from "./GameScene";
 import { CharacterSelect } from "./hud/CharacterSelect";
 import { GameHud } from "./hud/GameHud";
@@ -43,7 +44,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
 
   useEffect(() => {
     // Dev-only inspection hook for automated play tests.
-    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way };
+    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way, city: { buildings, supportBelow } };
     const [x, z] = cityPlacement("arrival").viewpoint;
     // Fresh start on every mount (cold or warm): no stale cinematic, time scale or input.
     resetRuntime(x, z);

@@ -5,7 +5,7 @@ import type { DistrictId } from "@/content/types";
 import { useWorld } from "@/world/store";
 import { player } from "@/world/input";
 import { cityPlacement } from "./city/CityDistricts";
-import { collide, ISLAND_X, ISLAND_Z, onIsland, raycastBuildings, SKY_LIMIT, surfaceBelow } from "./city/layout";
+import { collide, ISLAND_X, ISLAND_Z, onIsland, raycastBuildings, SKY_LIMIT, supportBelow, surfaceBelow } from "./city/layout";
 import { beam, body, explode, fx, stepFx } from "./fx";
 import type { HeroId } from "./heroes";
 import { attachDesktopInput, pad, takeTap } from "./input";
@@ -156,10 +156,61 @@ function land(impact: number, hero?: HeroId) {
   }
 }
 
-/** Moves the hero with collision against towers, plazas and landmarks. */
+/** Ledges up to this height are stepped onto; anything taller is a wall. */
+const STEP = 0.6;
+/** No sub-step moves further than this, so fast falls can't sink through a roof. */
+const MAX_TRAVEL = 0.2;
+
+/**
+ * Character controller: sub-stepped, vertical first. Each sub-step
+ *  1. moves vertically and lands on the highest surface that was below the feet *before* the
+ *     move (so a fast fall onto a roof stops on the roof, at any height);
+ *  2. moves horizontally and pushes out of walls with the capsule raised by STEP (so ledges
+ *     below the knee are stepped onto, not walked into);
+ *  3. keeps a grounded character on the ground over small drops, and lets it fall only once the
+ *     footprint has really left the surface (a roof edge).
+ */
 function moveAndCollide(dt: number, hero: HeroId) {
-  rt.pos.addScaledVector(rt.vel, dt);
-  const c = collide(rt.pos.x, rt.pos.y, rt.pos.z, RADIUS, HEIGHT);
+  const travel = rt.vel.length() * dt;
+  const n = Math.min(16, Math.max(1, Math.ceil(travel / MAX_TRAVEL)));
+  const h = dt / n;
+  for (let i = 0; i < n; i++) {
+    const mode = rt.mode;
+    subStep(h, hero);
+    // Wall-crawl takes over from its own step; stop integrating this frame's leftover motion.
+    if (rt.mode === "wall" && mode !== "wall") break;
+  }
+  // Ground heroes stay on the island; flyers stay in the sky dome.
+  if (rt.mode !== "fly" && !onIsland(rt.pos.x, rt.pos.z)) {
+    rt.pos.x = Math.max(-ISLAND_X + 1.2, Math.min(ISLAND_X - 1.2, rt.pos.x));
+    rt.pos.z = Math.max(-ISLAND_Z + 1.2, Math.min(ISLAND_Z - 1.2, rt.pos.z));
+  }
+  const r = Math.hypot(rt.pos.x, rt.pos.z);
+  if (r > SKY_LIMIT) rt.pos.multiplyScalar(SKY_LIMIT / r);
+  rt.pos.y = Math.min(rt.pos.y, 420);
+}
+
+function subStep(h: number, hero: HeroId) {
+  const prevY = rt.pos.y;
+  const wasGrounded = rt.mode === "ground";
+
+  // 1. Vertical.
+  rt.pos.y += rt.vel.y * h;
+  const floor = supportBelow(rt.pos.x, rt.pos.z, Math.max(prevY, rt.pos.y), STEP);
+  if (rt.pos.y <= floor) {
+    const impact = -rt.vel.y;
+    rt.pos.y = floor;
+    if (rt.vel.y < 0) rt.vel.y = 0;
+    if (rt.mode === "fly") {
+      // Iron Man touches down when he means to (descending, or slowly); otherwise he skims.
+      if (pad.down || (impact > 1.5 && Math.hypot(rt.vel.x, rt.vel.z) < 10) || rt.vel.length() < 4) land(impact, hero);
+    } else if (rt.mode !== "ground") land(impact, hero);
+  }
+
+  // 2. Horizontal, with the capsule raised by STEP so knee-high ledges are stepped onto.
+  rt.pos.x += rt.vel.x * h;
+  rt.pos.z += rt.vel.z * h;
+  const c = collide(rt.pos.x, rt.pos.y + STEP, rt.pos.z, RADIUS, HEIGHT - STEP);
   if (c.hit) {
     rt.pos.x = c.x;
     rt.pos.z = c.z;
@@ -189,26 +240,25 @@ function moveAndCollide(dt: number, hero: HeroId) {
       rt.wallNormal.set(c.nx, 0, c.nz);
       rt.vel.set(0, 0, 0);
       rt.yaw = Math.atan2(c.nx, c.nz);
+      return;
     }
   }
-  const floor = surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y);
-  if (rt.pos.y <= floor) {
-    const impact = -rt.vel.y;
-    rt.pos.y = floor;
+
+  // 3. Stepping up, staying grounded, and leaving the surface.
+  const under = supportBelow(rt.pos.x, rt.pos.z, rt.pos.y, STEP);
+  if (rt.pos.y < under) {
+    // Walked onto a step.
+    rt.pos.y = under;
     if (rt.vel.y < 0) rt.vel.y = 0;
-    if (rt.mode !== "fly" || pad.down || rt.vel.length() < 6) land(impact, hero);
-  } else if (rt.pos.y > floor + 0.05 && rt.mode === "ground") {
-    rt.mode = "air";
-    rt.grounded = false;
+  } else if (wasGrounded && rt.mode === "ground") {
+    const gap = rt.pos.y - under;
+    if (gap <= 0.45 && rt.vel.y <= 0) rt.pos.y = under; // a kerb or a small drop: stay on your feet
+    else if (gap > 0.05) {
+      // The footprint left the surface: a real edge.
+      rt.mode = "air";
+      rt.grounded = false;
+    }
   }
-  // Ground heroes stay on the island; flyers stay in the sky dome.
-  if (rt.mode !== "fly" && !onIsland(rt.pos.x, rt.pos.z)) {
-    rt.pos.x = Math.max(-ISLAND_X + 1.2, Math.min(ISLAND_X - 1.2, rt.pos.x));
-    rt.pos.z = Math.max(-ISLAND_Z + 1.2, Math.min(ISLAND_Z - 1.2, rt.pos.z));
-  }
-  const r = Math.hypot(rt.pos.x, rt.pos.z);
-  if (r > SKY_LIMIT) rt.pos.multiplyScalar(SKY_LIMIT / r);
-  rt.pos.y = Math.min(rt.pos.y, 420);
 }
 
 /** Desired horizontal velocity from the stick, relative to the camera. */
@@ -347,6 +397,50 @@ function zipStep(dt: number) {
   }
 }
 
+/** Physics rate: every movement mode integrates in steps of this size. */
+const FIXED = 1 / 120;
+
+/** One fixed physics step for the current movement mode. */
+function physicsStep(h: number, hero: HeroId) {
+  switch (rt.mode) {
+    case "ground":
+    case "air":
+      onFootStep(h, hero);
+      if (hero === "spiderman" && rt.mode === "air" && pad.jumpHeld && rt.vel.y < 4 && findAnchor(rt.anchor)) {
+        rt.mode = "swing";
+        rt.ropeLength = rt.pos.distanceTo(rt.anchor) * 0.92;
+        sfx.thwip();
+      }
+      moveAndCollide(h, hero);
+      break;
+    case "swing":
+      swingStep(h);
+      moveAndCollide(h, hero);
+      if (rt.mode === "swing") constrainRope();
+      break;
+    case "zip":
+      zipStep(h);
+      moveAndCollide(h, hero);
+      break;
+    case "wall":
+      wallStep(h);
+      break;
+    case "fly":
+      flyStep(h);
+      moveAndCollide(h, hero);
+      break;
+    case "drive": {
+      const c = cars[rt.car];
+      if (c) {
+        rt.pos.set(c.x, c.y, c.z);
+        rt.yaw = c.yaw;
+        rt.vel.copy(heading(c.yaw, v1)).multiplyScalar(c.speed);
+      }
+      break;
+    }
+  }
+}
+
 /** Point under the reticle (centre of the screen). */
 function updateAim(camera: PerspectiveCamera) {
   camera.getWorldDirection(rt.aim);
@@ -406,6 +500,7 @@ export function HeroController() {
   const nearCarRef = useRef(false);
   const fireCooldown = useRef(0);
   const stepAcc = useRef(0);
+  const physicsAcc = useRef(0);
   useEffect(() => stopMix, []);
 
   useEffect(() => attachDesktopInput(gl.domElement, () => useGame.getState().phase === "play" && useGame.getState().suitUi === "none" && !seq.active && useWorld.getState().overlay === "none"), [gl]);
@@ -500,43 +595,11 @@ export function HeroController() {
       if (takeTap("stunt") && rt.mode !== "drive") signatureStunt(hero);
       if (takeTap("horn") && rt.mode === "drive") sfx.horn();
 
-      // --- movement ---
-      switch (rt.mode) {
-        case "ground":
-        case "air":
-          onFootStep(dt, hero);
-          if (hero === "spiderman" && rt.mode === "air" && pad.jumpHeld && rt.vel.y < 4 && findAnchor(rt.anchor)) {
-            rt.mode = "swing";
-            rt.ropeLength = rt.pos.distanceTo(rt.anchor) * 0.92;
-            sfx.thwip();
-          }
-          moveAndCollide(dt, hero);
-          break;
-        case "swing":
-          swingStep(dt);
-          moveAndCollide(dt, hero);
-          if (rt.mode === "swing") constrainRope();
-          break;
-        case "zip":
-          zipStep(dt);
-          moveAndCollide(dt, hero);
-          break;
-        case "wall":
-          wallStep(dt);
-          break;
-        case "fly":
-          flyStep(dt);
-          moveAndCollide(dt, hero);
-          break;
-        case "drive": {
-          const c = cars[rt.car];
-          if (c) {
-            rt.pos.set(c.x, c.y, c.z);
-            rt.yaw = c.yaw;
-            rt.vel.copy(heading(c.yaw, v1)).multiplyScalar(c.speed);
-          }
-          break;
-        }
+      // --- movement: fixed 120 Hz steps, so it plays the same at any frame rate ---
+      physicsAcc.current = Math.min(physicsAcc.current + dt, FIXED * 10);
+      while (physicsAcc.current >= FIXED) {
+        physicsAcc.current -= FIXED;
+        physicsStep(FIXED, hero);
       }
       if (takeTap("interact")) {
         const n = game.nearby;

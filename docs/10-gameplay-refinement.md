@@ -37,4 +37,11 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
   - When reduced motion is on, the gateway says the cinematics will be skipped and offers "Play the full cinematics".
   - Every mount resets the runtime, the time scale, the suit cinematic, the quick-change and input. Hiding the tab drops held input.
   - Test: `scripts/universe-stability.mjs` (5/5 pass: repeat visits 11.7 s / 11.0 s to ENTER, fall waits during a 6 s model delay, reduced-motion notice and opt-out).
+- **G2 World physics: done.**
+  - Movement runs at a fixed 120 Hz (an accumulator in `HeroController`), so it behaves the same at any frame rate.
+  - The new controller (`moveAndCollide` → `subStep`) moves at most 0.2 m per sub-step and resolves **vertical first** from the previous height, so landings stop on roofs at any elevation.
+  - The wall push-out uses the capsule raised by 0.6 m, so knee-high ledges are stepped onto.
+  - Grounded characters stay down over drops of up to 0.45 m. `supportBelow` samples a small footprint, so you leave a roof only when you really pass its edge.
+  - Iron Man touches down when descending or slow, and otherwise skims the surface.
+  - Test: `scripts/universe-physics.mjs`, 28/28 pass: human, Spider-Man and Iron Man each land on a low roof (15 m) and a tall roof (171 m), stand without drifting (0.000 m), walk across without falling and fall past the edge. The human does the same on the Stark Tower deck (154 m).
 - Music player: type-to-search (needs `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`), plays, closes, keeps playing. Done.

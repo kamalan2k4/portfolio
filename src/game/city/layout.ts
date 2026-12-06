@@ -300,6 +300,16 @@ export function surfaceBelow(x: number, z: number, y: number, step = 0.6) {
 }
 
 /**
+ * Ground under a character's footprint: the highest walkable surface under the centre or a
+ * small ring around it (so a heel on the roof still counts), at or below `y + step`.
+ */
+export function supportBelow(x: number, z: number, y: number, step = 0.6, r = 0.18) {
+  let best = surfaceBelow(x, z, y, step);
+  for (const [ox, oz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) best = Math.max(best, surfaceBelow(x + ox, z + oz, y, step));
+  return best;
+}
+
+/**
  * Pushes a vertical capsule (radius r, from y to y + height) out of building boxes and
  * cylinders. Returns the corrected position and which wall normal was hit (if any).
  */
