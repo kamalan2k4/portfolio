@@ -39,13 +39,6 @@ const STATS: Record<HeroId, Stats> = {
   human: { run: 3.6, sprint: 9, jump: 7.5 },
 };
 
-const randomStunt = (dur = 0.7) => {
-  rt.stunt.kind = Math.floor(Math.random() * 4);
-  rt.stunt.t = 0;
-  rt.stunt.dur = dur;
-  sfx.whoosh(0.8);
-};
-
 const stunt = (kind: number, dur: number) => {
   rt.stunt.kind = kind;
   rt.stunt.t = 0;
@@ -117,24 +110,89 @@ function signatureStunt(hero: HeroId) {
   cinematic(true);
 }
 
-/** Finds a web anchor on a building ahead of and above the hero. */
+/** Web reach and the useful anchor height band above the hand. */
+const WEB_RANGE = 90;
+const MIN_ABOVE = 6;
+const anchorDir = new Vector3();
+/** The search fan: yaw offsets (rad) and ray slopes (rise per metre) from shallow to steep. */
+const SIDES = [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.8, -0.8, 1.0, -1.0];
+const RISES = [0.3, 0.5, 0.75, 1.05, 1.5, 2.2];
+const hitP = new Vector3();
+
+/**
+ * Web targeting: fans rays ahead and above (towards where he's moving, or the camera when
+ * slow) against the buildings, and scores every facade hit for height, distance, direction and
+ * swing clearance. Only real building surfaces qualify: no sky, no ground, no roof tops (you
+ * can't swing from a floor). Returns false when nothing suitable is in range; he then falls.
+ */
 function findAnchor(out: Vector3) {
   const origin = v1.copy(rt.pos).addScaledVector(UP, 1.5);
-  for (const side of [0, 0.45, -0.45, 0.9, -0.9]) {
-    const yaw = rt.camYaw + side;
-    const d = v2.set(-Math.sin(yaw), 1.15, -Math.cos(yaw)).normalize();
-    const hit = raycastBuildings(origin.x, origin.y, origin.z, d.x, d.y, d.z, 85);
-    if (hit && hit.normal[1] < 0.5 && hit.point[1] > rt.pos.y + 5) {
-      out.set(...hit.point);
-      return true;
+  const hs = Math.hypot(rt.vel.x, rt.vel.z);
+  // Heading: where he's travelling, blended with where the camera looks.
+  const moveYaw = Math.atan2(-rt.vel.x, -rt.vel.z);
+  const camW = hs > 6 ? 0.35 : 1;
+  // Blend the two forward vectors (forward = (-sin yaw, -cos yaw)), then back to a yaw.
+  const bx = camW * -Math.sin(rt.camYaw) + (1 - camW) * -Math.sin(moveYaw);
+  const bz = camW * -Math.cos(rt.camYaw) + (1 - camW) * -Math.cos(moveYaw);
+  const baseYaw = Math.atan2(-bx, -bz);
+  const fwdX = -Math.sin(baseYaw);
+  const fwdZ = -Math.cos(baseYaw);
+  const ground = surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y);
+  let best = -Infinity;
+  for (const side of SIDES) {
+    const yaw = baseYaw + side;
+    for (const rise of RISES) {
+      const d = anchorDir.set(-Math.sin(yaw), rise, -Math.cos(yaw)).normalize();
+      const hit = raycastBuildings(origin.x, origin.y, origin.z, d.x, d.y, d.z, WEB_RANGE);
+      // Facades (and the undersides of overhangs) only.
+      if (!hit || hit.normal[1] > 0.5) continue;
+      hitP.set(...hit.point);
+      if (hitP.y < 1) continue; // the ground plane
+      const above = hitP.y - origin.y;
+      if (above < MIN_ABOVE || hit.dist < 10) continue;
+      // Clearance: the bottom of the arc must stay off the street.
+      const rope = hit.dist * 0.97;
+      const bottom = hitP.y - rope;
+      const clear = bottom - ground;
+      if (clear < 1.5) continue;
+      // Prefer: 12–40 m above, 20–60 m away, ahead of the travel direction, not wildly sideways.
+      const dx = hitP.x - origin.x;
+      const dz = hitP.z - origin.z;
+      const flat = Math.hypot(dx, dz) || 1;
+      const forward = dx * fwdX + dz * fwdZ;
+      const ahead = forward / flat;
+      if (ahead < 0.15) continue; // never behind him
+      // Far enough down the street that the arc carries him forward, not into the wall beside him.
+      const score = ahead * 2 + Math.min(forward, 36) / 10 - Math.abs(above - 24) / 12 - Math.abs(hit.dist - 42) / 25 - Math.abs(side) * 0.6 + Math.min(clear, 12) / 12;
+      if (score > best) {
+        best = score;
+        out.copy(hitP);
+      }
     }
   }
-  // Open sky: anchor high ahead anyway, so swinging never dead-ends (it's a game).
-  if (rt.pos.y < 140) {
-    out.copy(rt.pos).add(v2.set(-Math.sin(rt.camYaw) * 20, 28, -Math.cos(rt.camYaw) * 20));
-    return true;
+  return best > -Infinity;
+}
+
+/** Fires a web: attaches to a scored anchor, or flags "no anchor" and lets gravity win. */
+function shootWeb(): boolean {
+  if (rt.webCool > 0) return false;
+  if (!findAnchor(rt.anchor)) {
+    rt.webCool = 0.4;
+    rt.webFail = 0.9;
+    return false;
   }
-  return false;
+  // Alternate hands: the one on the anchor's side, or swap from the last.
+  const rightX = Math.cos(rt.yaw);
+  const rightZ = -Math.sin(rt.yaw);
+  const side = (rt.anchor.x - rt.pos.x) * rightX + (rt.anchor.z - rt.pos.z) * rightZ;
+  rt.webHand = Math.abs(side) > 4 ? (side > 0 ? "right" : "left") : rt.webHand === "right" ? "left" : "right";
+  rt.mode = "swing";
+  rt.ropeLength = rt.pos.distanceTo(rt.anchor) * 0.97;
+  rt.webShot = 0;
+  rt.webCool = 0.25;
+  rt.webT = 0;
+  sfx.thwip();
+  return true;
 }
 
 function land(impact: number, hero?: HeroId) {
@@ -234,8 +292,11 @@ function subStep(h: number, hero: HeroId) {
         rt.stunt.dur = 0.5;
       }
     }
-    // Spider-Man sticks to walls he hits in the air (or runs into while sprinting).
-    if (hero === "spiderman" && (rt.mode === "air" || rt.mode === "swing" || rt.mode === "zip" || (rt.mode === "ground" && pad.sprint && pad.move.y > 0))) {
+    // Spider-Man sticks to walls he hits in the air (or runs into while sprinting), but only
+    // fairly head-on: brushing a facade at speed slides along it and the swing carries on.
+    const hs = Math.hypot(rt.vel.x, rt.vel.z); // along the wall (the into-wall part is gone)
+    const headOn = into < 0 && -into > 0.6 * Math.hypot(hs, into);
+    if (hero === "spiderman" && (headOn || hs < 6) && (rt.mode === "air" || rt.mode === "swing" || rt.mode === "zip" || (rt.mode === "ground" && pad.sprint && pad.move.y > 0))) {
       rt.mode = "wall";
       rt.wallNormal.set(c.nx, 0, c.nz);
       rt.vel.set(0, 0, 0);
@@ -280,9 +341,22 @@ function onFootStep(dt: number, hero: HeroId) {
   const s = STATS[hero];
   const speed = pad.sprint ? s.sprint : s.run;
   const w = wish(speed, v1);
-  const accel = rt.mode === "ground" ? 14 : 3;
-  rt.vel.x += (w.x - rt.vel.x) * Math.min(1, accel * dt);
-  rt.vel.z += (w.z - rt.vel.z) * Math.min(1, accel * dt);
+  if (rt.mode === "ground") {
+    rt.vel.x += (w.x - rt.vel.x) * Math.min(1, 14 * dt);
+    rt.vel.z += (w.z - rt.vel.z) * Math.min(1, 14 * dt);
+  } else {
+    // Air control steers and can build up to run speed, but never brakes momentum he already
+    // has (a swing exit or a long jump carries on).
+    const before = Math.hypot(rt.vel.x, rt.vel.z);
+    rt.vel.x += w.x * 3 * dt;
+    rt.vel.z += w.z * 3 * dt;
+    const after = Math.hypot(rt.vel.x, rt.vel.z);
+    const cap = Math.max(before, speed);
+    if (after > cap) {
+      rt.vel.x *= cap / after;
+      rt.vel.z *= cap / after;
+    }
+  }
   if (w.lengthSq() > 0.01) faceToward(w.x, w.z, rt.mode === "ground" ? 12 : 5, dt);
   rt.vel.y -= G * dt;
   if (takeTap("jump")) {
@@ -303,20 +377,55 @@ function onFootStep(dt: number, hero: HeroId) {
   }
 }
 
+/** Swing tuning: steering and pumping forces stay small next to gravity; no free lift. */
+const SWING_STEER = 7;
+const SWING_PUMP = 5;
+const SWING_MAX = 55;
+const ropeDir = new Vector3();
+const tang = new Vector3();
+
+/**
+ * Pendulum swing at the fixed physics rate: gravity pulls him through the arc and the rope (a
+ * distance constraint, applied after the move) turns the fall into forward speed. Input only
+ * steers sideways and pumps along the arc's low half; it can't hold him up or add altitude.
+ */
 function swingStep(dt: number) {
+  rt.webT += dt;
   rt.vel.y -= G * dt;
-  rt.vel.addScaledVector(wish(16, v1), dt);
-  rt.vel.multiplyScalar(1 - 0.05 * dt);
-  rt.ropeLength = Math.max(7, rt.ropeLength - 2.5 * dt);
+  ropeDir.subVectors(rt.anchor, rt.pos);
+  const len = ropeDir.length();
+  ropeDir.divideScalar(Math.max(len, 1e-4));
+  const below = ropeDir.y > 0.2; // he's under the anchor (low half of the arc)
+  // Steering: the stick's sideways part, perpendicular to the rope.
+  const w = wish(1, v1);
+  tang.copy(w).addScaledVector(ropeDir, -w.dot(ropeDir));
+  rt.vel.addScaledVector(tang, SWING_STEER * dt);
+  // Pumping: pushing forward along his own motion through the bottom of the arc.
+  const sp = rt.vel.length();
+  if (below && pad.move.y > 0 && sp > 1 && sp < 34) rt.vel.addScaledVector(v2.copy(rt.vel).divideScalar(sp), SWING_PUMP * pad.move.y * dt);
+  // Air drag, and a hard cap.
+  rt.vel.multiplyScalar(1 - 0.02 * dt);
+  if (sp > SWING_MAX) rt.vel.multiplyScalar(SWING_MAX / sp);
   faceToward(rt.vel.x, rt.vel.z, 6, dt);
-  // Rope constraint (applied after integration in the caller).
-  if (!pad.jumpHeld || rt.pos.y > rt.anchor.y - 1.5) {
-    // Release: carry the momentum, add a lift, throw a trick.
-    rt.mode = "air";
-    rt.vel.y = Math.max(rt.vel.y, 0) + 7;
-    rt.vel.multiplyScalar(1.08);
-    randomStunt();
-    if (rt.vel.length() > 26 && Math.random() < 0.45) cinematic(false);
+  // Near the street: reel in so the bottom of the arc clears it.
+  const ground = surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y);
+  if (rt.anchor.y - rt.ropeLength < ground + 2) rt.ropeLength = Math.max(6, rt.ropeLength - 9 * dt);
+  // Let go (button released) or the rope went slack over the top: momentum carries on.
+  if (!pad.jumpHeld || rt.pos.y > rt.anchor.y - 1) releaseWeb();
+}
+
+/** Releases the web: velocity is kept as it is (no added lift); fast exits throw a fitting trick. */
+function releaseWeb() {
+  rt.mode = "air";
+  rt.webCool = 0.18;
+  const sp = rt.vel.length();
+  rt.releaseE = (sp * sp) / 2 + G * rt.pos.y;
+  if (sp > 18) {
+    // Rising out of the swing: a backflip or twist; flat and fast: a forward flip.
+    const kind = rt.vel.y > 8 ? 1 : rt.vel.y > 2 ? 3 : 0;
+    stunt(kind, 0.75);
+    sfx.whoosh(0.8);
+    if (sp > 30 && Math.random() < 0.35) cinematic(false);
   }
 }
 
@@ -326,6 +435,7 @@ function constrainRope() {
   if (len > rt.ropeLength) {
     v1.divideScalar(len);
     rt.pos.copy(rt.anchor).addScaledVector(v1, rt.ropeLength);
+    // Remove only the outward (stretching) part of the velocity: the swing keeps its energy.
     const radial = rt.vel.dot(v1);
     if (radial > 0) rt.vel.addScaledVector(v1, -radial);
   }
@@ -368,14 +478,17 @@ function wallStep(dt: number) {
     rt.pos.z = c.z;
   } else {
     rt.mode = "air";
+    // Over the top of the wall: vault onto the roof.
     rt.vel.copy(n).multiplyScalar(-4).setY(9);
-    randomStunt(0.6);
+    stunt(4, 0.6);
   }
   if (takeTap("jump")) {
     rt.mode = "air";
     rt.vel.copy(n).multiplyScalar(11).setY(11);
     rt.yaw = Math.atan2(-n.x, -n.z) + Math.PI;
-    randomStunt();
+    // Kicking off the wall: a backflip away from it.
+    stunt(1, 0.7);
+    sfx.whoosh(0.8);
   }
   const floor = surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y);
   if (rt.pos.y <= floor && pad.move.y < 0) {
@@ -393,7 +506,8 @@ function zipStep(dt: number) {
     // Vault off the point.
     rt.mode = "air";
     rt.vel.multiplyScalar(0.25).setY(11);
-    randomStunt();
+    stunt(0, 0.7);
+    sfx.whoosh(0.8);
   }
 }
 
@@ -406,11 +520,8 @@ function physicsStep(h: number, hero: HeroId) {
     case "ground":
     case "air":
       onFootStep(h, hero);
-      if (hero === "spiderman" && rt.mode === "air" && pad.jumpHeld && rt.vel.y < 4 && findAnchor(rt.anchor)) {
-        rt.mode = "swing";
-        rt.ropeLength = rt.pos.distanceTo(rt.anchor) * 0.92;
-        sfx.thwip();
-      }
+      // Holding jump in the air fires a web, when there's something to attach to.
+      if (hero === "spiderman" && rt.mode === "air" && pad.jumpHeld && rt.vel.y < 4) shootWeb();
       moveAndCollide(h, hero);
       break;
     case "swing":
@@ -445,6 +556,7 @@ function physicsStep(h: number, hero: HeroId) {
 function updateAim(camera: PerspectiveCamera) {
   camera.getWorldDirection(rt.aim);
   const hit = raycastBuildings(camera.position.x, camera.position.y, camera.position.z, rt.aim.x, rt.aim.y, rt.aim.z, 260);
+  rt.aimHit = !!hit;
   if (hit) rt.aimPoint.set(...hit.point);
   else rt.aimPoint.copy(camera.position).addScaledVector(rt.aim, 260);
 }
@@ -486,7 +598,7 @@ function attack(hero: HeroId, heavy: boolean) {
     rt.attackT = 0;
     rt.attackKind = heavy ? 1 : 0;
     if (heavy) rt.shake = Math.max(rt.shake, 0.6);
-  } else if (hero === "spiderman" && rt.aimPoint.distanceTo(rt.pos) > 4) {
+  } else if (hero === "spiderman" && rt.aimHit && rt.aimPoint.distanceTo(rt.pos) > 4 && rt.aimPoint.distanceTo(rt.pos) < 120) {
     rt.mode = "zip";
     sfx.thwip();
     rt.zipTarget.copy(rt.aimPoint).addScaledVector(rt.aim, -1.2);
@@ -533,7 +645,9 @@ export function HeroController() {
     const goalScale = rt.cine.t < 1 ? 0.18 : game.slowmo ? 0.28 : 1;
     rt.timeScale += (goalScale - rt.timeScale) * Math.min(1, rawDt * 8);
     // The arrival drives the hero and the clock itself.
-    const dt = arriving ? stepLanding(rawDt) : Math.min(rawDt, 0.05) * rt.timeScale;
+    // Physics is fixed-step and sub-stepped, so a slow frame (down to 10 fps) can be caught up in
+    // full instead of slowing the whole game down.
+    const dt = arriving ? stepLanding(rawDt) : Math.min(rawDt, 0.1) * rt.timeScale;
     if (arriving) rt.timeScale = dt / Math.max(1e-4, Math.min(rawDt, 0.05));
     rt.clock += dt;
     const hero = game.hero;
@@ -596,7 +710,7 @@ export function HeroController() {
       if (takeTap("horn") && rt.mode === "drive") sfx.horn();
 
       // --- movement: fixed 120 Hz steps, so it plays the same at any frame rate ---
-      physicsAcc.current = Math.min(physicsAcc.current + dt, FIXED * 10);
+      physicsAcc.current = Math.min(physicsAcc.current + dt, FIXED * 14);
       while (physicsAcc.current >= FIXED) {
         physicsAcc.current -= FIXED;
         physicsStep(FIXED, hero);
@@ -616,6 +730,10 @@ export function HeroController() {
       takeTap("horn");
     }
 
+    rt.webCool = Math.max(0, rt.webCool - dt);
+    rt.webFail = Math.max(0, rt.webFail - rawDt);
+    // The web line shoots out over ~0.12 s.
+    rt.webShot = Math.min(1, rt.webShot + dt / 0.12);
     rt.stunt.t = Math.min(1, rt.stunt.t + dt / rt.stunt.dur);
     rt.landing = Math.max(0, rt.landing - dt * 1.6);
     fx.web.on = rt.mode === "swing" || rt.mode === "zip";

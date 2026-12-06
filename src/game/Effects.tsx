@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, BoxGeometry, Color, ConeGeometry, CylinderGeometry, type Group, type InstancedMesh, type Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
 import { useDispose } from "@/world/scene/useDispose";
+import { rt } from "./state";
 import { body, fx } from "./fx";
 import type { HeroId } from "./heroes";
 
@@ -11,6 +12,8 @@ const dir = new Vector3();
 const mid = new Vector3();
 
 /** Stretches a unit-height cylinder (centred on the origin) between two points. */
+const webEnd = new Vector3();
+
 function span(m: Object3D, a: Vector3, b: Vector3, radius: number) {
   dir.subVectors(b, a);
   const len = dir.length();
@@ -111,7 +114,13 @@ export function Effects({ hero }: { hero: HeroId }) {
     }
     if (web.current) {
       web.current.visible = fx.web.on && body.ready;
-      if (web.current.visible) span(web.current, body.rightHand, fx.web.to, 0.025);
+      if (web.current.visible) {
+        // From the wrist that fired it, shooting out to the anchor (then taut).
+        const hand = rt.mode === "swing" && rt.webHand === "left" ? body.leftHand : body.rightHand;
+        const k = rt.mode === "swing" ? rt.webShot : 1;
+        webEnd.copy(hand).lerp(fx.web.to, k);
+        span(web.current, hand, webEnd, k < 1 ? 0.018 : 0.025);
+      }
     }
     flames.current.forEach((f, i) => {
       if (!f) return;

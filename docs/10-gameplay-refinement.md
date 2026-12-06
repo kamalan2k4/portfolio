@@ -44,4 +44,17 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
   - Grounded characters stay down over drops of up to 0.45 m. `supportBelow` samples a small footprint, so you leave a roof only when you really pass its edge.
   - Iron Man touches down when descending or slow, and otherwise skims the surface.
   - Test: `scripts/universe-physics.mjs`, 28/28 pass: human, Spider-Man and Iron Man each land on a low roof (15 m) and a tall roof (171 m), stand without drifting (0.000 m), walk across without falling and fall past the edge. The human does the same on the Stark Tower deck (154 m).
+- **G3 Spider-Man swing: done.**
+  - Anchors come only from real building facades. Rays fan ahead and above along his heading, blended with the camera. Each hit is scored for being ahead of him, height above (about 24 m is ideal), distance (about 42 m), sideways angle and street clearance at the bottom of the arc. Sky, the ground, roof tops, anchors behind him and arcs that would hit the street are rejected. If nothing qualifies, no web fires: the reticle flashes "No anchor in range" and he falls.
+  - The swing is a pendulum stepped at the fixed physics rate. Gravity and the rope constraint do the work. The stick only steers across the rope and gives a small pump through the low half of the arc, so there is no free lift. Speed is capped at 55 m/s. Near the street the rope reels in so the arc clears it.
+  - Letting go keeps his velocity exactly as it is, with no added boost. Fast exits throw a trick that fits the exit angle.
+  - Air control no longer brakes momentum, for every hero. Before, the air step pulled speed back toward run speed, or to zero with no input, which killed swing exits and long jumps.
+  - Spider-Man sticks to a wall only on a fairly head-on hit. Brushing a facade at speed slides along it and the swing carries on.
+  - The web leaves from the hand on the anchor's side (or alternates), and visibly shoots out over 0.12 s. The swing pose uses the same arm. The reticle turns aqua when it is on a building within zip range.
+  - Test: `scripts/universe-swing.mjs`, 13/13 pass on two consecutive runs:
+    - Open sky: no web is fabricated, "no anchor" is shown, gravity takes over.
+    - Canyon: the anchor is on a facade ahead of him, and he swings through and rises.
+    - The release adds no energy (+0.1 %), and he peaks below the anchor.
+    - A 10 s chain links 6–10 swings, stays below 41 m, swing speed ≤ 51 m/s.
+    - The same swing under 4× CPU throttling ends within 0.02–0.06 m of the unthrottled one.
 - Music player: type-to-search (needs `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`), plays, closes, keeps playing. Done.

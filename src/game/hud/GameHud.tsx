@@ -118,11 +118,32 @@ function Location() {
 
 function Reticle() {
   const mode = useGame((s) => s.mode);
+  const hero = useGame((s) => s.hero);
+  const ring = useRef<HTMLDivElement>(null);
+  const fail = useRef<HTMLParagraphElement>(null);
+  // Spider-Man: the ring lights up on a surface he can zip to; "no anchor" flashes when a web
+  // finds nothing to attach to. Driven per frame from the runtime, outside React.
+  useEffect(() => {
+    if (hero !== "spiderman") return;
+    let raf = 0;
+    const tick = () => {
+      if (ring.current) ring.current.style.borderColor = rt.aimHit && rt.aimPoint.distanceTo(rt.pos) < 120 ? "rgba(94,234,212,0.95)" : "rgba(255,255,255,0.7)";
+      if (fail.current) fail.current.style.opacity = String(Math.min(1, rt.webFail * 2));
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }, [hero]);
   if (mode === "drive") return null;
   return (
     <div aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-      <div className="h-6 w-6 rounded-full border-2 border-white/70 shadow-[0_0_8px_rgba(0,0,0,0.6)]" />
+      <div ref={ring} className="h-6 w-6 rounded-full border-2 border-white/70 shadow-[0_0_8px_rgba(0,0,0,0.6)] transition-colors" />
       <div className="absolute top-1/2 left-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
+      {hero === "spiderman" && (
+        <p ref={fail} className="absolute top-8 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-2.5 py-0.5 font-mono text-[10px] tracking-widest whitespace-nowrap text-red-300 uppercase opacity-0">
+          No anchor in range
+        </p>
+      )}
     </div>
   );
 }

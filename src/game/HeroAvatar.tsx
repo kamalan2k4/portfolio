@@ -124,7 +124,11 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
         }
       } else if (rt.mode === "swing") {
         w.swing = 1;
-        input.aimRight = toChar(rt.anchor.x - rt.pos.x, rt.anchor.y - shoulder, rt.anchor.z - rt.pos.z);
+        // The arm that fired holds the web; the other is free for balance.
+        input.swingHand = rt.webHand;
+        const toAnchor = toChar(rt.anchor.x - rt.pos.x, rt.anchor.y - shoulder, rt.anchor.z - rt.pos.z);
+        if (rt.webHand === "left") input.aimLeft = toAnchor;
+        else input.aimRight = toAnchor;
         // Lean into the arc.
         pitch = Math.max(-0.6, Math.min(0.6, -rt.vel.y * 0.02));
         roll = Math.max(-0.5, Math.min(0.5, (rt.vel.x * Math.cos(rt.yaw) - rt.vel.z * Math.sin(rt.yaw)) * -0.02));

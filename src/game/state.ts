@@ -90,6 +90,17 @@ export const rt = {
   car: -1,
   speed: 0,
   clock: 0,
+  /** Spider-Man's web: the hand that fired it, a retry cooldown, a "no anchor" flash (s), the
+   *  shot's travel (0 → 1 as the line reaches the anchor), and whether the reticle is on a building. */
+  webHand: "right" as "left" | "right",
+  webCool: 0,
+  webFail: 0,
+  webShot: 1,
+  aimHit: false,
+  /** Energy per kg (v²/2 + g·y) at the last web release, for the regression checks. */
+  releaseE: 0,
+  /** Seconds of physics since the current web attached (advanced per fixed step). */
+  webT: 0,
 };
 
 export function resetRuntime(x = 0, z = 10) {
@@ -110,5 +121,8 @@ export function resetRuntime(x = 0, z = 10) {
   rt.cine.cool = 0;
   rt.timeScale = 1;
   rt.ropeLength = 0;
+  rt.webCool = 0;
+  rt.webFail = 0;
+  rt.webShot = 1;
   rt.lookIdle = 0;
 }
