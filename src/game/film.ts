@@ -34,8 +34,16 @@ export const film = {
   pose: null as FilmPose | null,
   /** Draw the web line from his hand to here. */
   web: null as Vector3 | null,
+  /** Speed of the suit cinematics' own clock (speed ramps in a take). */
+  seqRate: 1,
+  /** Seconds into the human's two-finger salute, layered over his walk (null: none). */
+  salute: null as number | null,
+  /** The human's smile, 0..1. */
+  smile: 0,
+  /** Head turn / nod / tilt layered over locomotion (a glance at the lens). */
+  look: null as { turn: number; nod: number; tilt: number } | null,
 };
 
 export function resetFilm() {
-  Object.assign(film, { kinematic: false, timeScale: null, camera: null, pose: null, web: null });
+  Object.assign(film, { kinematic: false, timeScale: null, camera: null, pose: null, web: null, seqRate: 1, salute: null, smile: 0, look: null });
 }

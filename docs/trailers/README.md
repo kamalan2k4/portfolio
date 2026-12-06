@@ -1,12 +1,13 @@
 # Trailers
 
-Three 1080p30 H.264 MP4s (about a minute each), one per way of playing:
+1080p30 H.264 MP4s:
 
-| File | Hero |
-| --- | --- |
-| `ironman.mp4` | Iron Man, Mark 85 |
-| `spiderman.mp4` | Spider-Man, nanotech suit |
-| `kamalan.mp4` | Kamalan, no suit |
+| File | What | Length |
+| --- | --- | --- |
+| `ironman.mp4` | Iron Man, Mark 85 | about a minute, scored |
+| `spiderman.mp4` | Spider-Man, nanotech suit | about a minute, scored |
+| `kamalan.mp4` | Kamalan, no suit | about a minute, scored |
+| `stark-tower.mp4` | Iron Man: a cinematic journey to Stark Tower | about 35 s, silent, no text |
 
 They're for promotion and submissions. They aren't part of the site: `.vercelignore` keeps them out of deployments, and nothing in `public/` links to them.
 
@@ -20,3 +21,17 @@ python scripts/trailer/encode.py <ffmpeg> <framesDir> docs/trailers/<name>.mp4
 ```
 
 A partial re-record (`fromShot`/`toShot`) fast-forwards the earlier shots so the state matches. The encoder swaps in its cues automatically.
+
+## Stark Tower (`stark-tower.mp4`)
+
+This one is directed by the game itself: `src/game/trailer/starkTrailer.ts` is an in-game trailer director. It plays from the street-level sighting, through the chase, the city run, the climb up the tower and the helipad landing, into the game's own docking sequence. It ends with Kamalan walking down to the armour bay. The flight is one spline (`starkPath.ts`), checked clear of every building.
+
+- Play it in a dev build: open the game with `?trailer=stark`, or use the debug panel's button (`?debug=1`), or run `__hero.trailer.play()`. Escape ends it, and the game is put back as it was.
+- Record it, then encode it with no audio:
+
+```
+node scripts/trailer/record-stark.mjs http://localhost:3200 <framesDir>
+python scripts/trailer/encode.py <ffmpeg> <framesDir> docs/trailers/stark-tower.mp4 --silent
+```
+
+`--every N --size WxH` on the recorder makes a quick low-resolution preview.

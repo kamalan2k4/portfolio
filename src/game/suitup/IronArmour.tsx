@@ -28,6 +28,7 @@ import { fitModel, type HeroModel, loadGltf } from "../rig/model";
 import { mixamoKey } from "../rig/mixamoRig";
 import { rt, useGame } from "../state";
 import { CHAMBER_LABELS, CHAMBERS, DECK_Y, HALL, MARK, MARK_INDEX, PAD_H } from "./bay";
+import { DOOR } from "../city/starkDoor";
 import { type ArmourPiece, disposePieces, separateArmour } from "./separate";
 import { avatar, dockPose, IRON, IRON_CATCH, IRON_OFF, seq } from "./seq";
 import { DOCK, groupOffAt, handOff, tipAt, UNITS, unitOf } from "./dock";
@@ -397,6 +398,8 @@ function ArmourBay({ deployed }: { deployed: boolean }) {
   const { x, z, w, d, h } = HALL;
   const y0 = DECK_Y;
   const back = z - d / 2;
+  const doorN = DOOR.z - DOOR.w / 2;
+  const doorS = DOOR.z + DOOR.w / 2;
   return (
     <group>
       {/* Floor and light strips. */}
@@ -410,11 +413,19 @@ function ArmourBay({ deployed }: { deployed: boolean }) {
       <mesh position={[x, y0 + h / 2, back]} material={kit.glass}>
         <planeGeometry args={[w, h]} />
       </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[x + (s * w) / 2, y0 + h / 2, z]} rotation-y={Math.PI / 2} material={kit.glass}>
-          <planeGeometry args={[d, h]} />
-        </mesh>
-      ))}
+      <mesh position={[x - w / 2, y0 + h / 2, z]} rotation-y={Math.PI / 2} material={kit.glass}>
+        <planeGeometry args={[d, h]} />
+      </mesh>
+      {/* East wall: glass either side of the door to the helipad ramp (city/starkDoor.ts), and over it. */}
+      <mesh position={[x + w / 2, y0 + h / 2, (back + doorN) / 2]} rotation-y={Math.PI / 2} material={kit.glass}>
+        <planeGeometry args={[doorN - back, h]} />
+      </mesh>
+      <mesh position={[x + w / 2, y0 + h / 2, (doorS + z + d / 2) / 2]} rotation-y={Math.PI / 2} material={kit.glass}>
+        <planeGeometry args={[z + d / 2 - doorS, h]} />
+      </mesh>
+      <mesh position={[x + w / 2, y0 + DOOR.h + (h - DOOR.h) / 2, DOOR.z]} rotation-y={Math.PI / 2} material={kit.glass}>
+        <planeGeometry args={[DOOR.w, h - DOOR.h]} />
+      </mesh>
       {[-1, 1].map((s) => (
         <mesh key={`r${s}`} position={[x, y0 + h, z + s * (d / 4 + 0.5)]} rotation-x={-Math.PI / 2} material={kit.glass}>
           <planeGeometry args={[w, d / 2 - 1]} />

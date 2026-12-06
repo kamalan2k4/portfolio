@@ -17,6 +17,7 @@ import { destinations } from "@/content/destinations";
 import { landingCamera, stepLanding } from "./landing";
 import { reducedMotion as suitMotion, stepSuitSwap, stepTransform, suitSwap, transform } from "./suits";
 import { seq, seqCamera, startSeq, stepSeq } from "./suitup/seq";
+import { stepTrailer, trailer } from "./trailer/starkTrailer";
 import { film } from "./film";
 import { enterDanger, fallTimeScale, goDown, impactSpeed, inDanger, LETHAL, rescue } from "./suitup/rescue";
 import { HEROES } from "./heroes";
@@ -970,7 +971,7 @@ export function HeroController() {
   const physicsAcc = useRef(0);
   useEffect(() => stopMix, []);
 
-  useEffect(() => attachDesktopInput(gl.domElement, () => useGame.getState().phase === "play" && useGame.getState().suitUi === "none" && !seq.active && useWorld.getState().overlay === "none"), [gl]);
+  useEffect(() => attachDesktopInput(gl.domElement, () => useGame.getState().phase === "play" && useGame.getState().suitUi === "none" && !seq.active && !trailer.active && !trailer.preparing && useWorld.getState().overlay === "none"), [gl]);
   useEffect(() => {
     const onLock = () => useGame.getState().set({ locked: document.pointerLockElement === gl.domElement });
     document.addEventListener("pointerlockchange", onLock);
@@ -980,6 +981,8 @@ export function HeroController() {
   useFrame((state, rawDt) => {
     const game = useGame.getState();
     const camera = state.camera as PerspectiveCamera;
+    // A trailer take drives the hero and the camera before anything else moves.
+    if (trailer.active || trailer.preparing) stepTrailer(rawDt);
     stepSeq(rawDt);
     const playing = game.phase === "play" && game.suitUi === "none" && !suitSwap.active && !seq.active && game.fall !== "down" && useWorld.getState().overlay === "none";
     stepSuitSwap(Math.min(rawDt, 0.05));
@@ -1113,7 +1116,7 @@ export function HeroController() {
       }
       if (hero === "ironman") ironShots(rawDt);
       stepTransform();
-      stepHelipad(rawDt, hero);
+      if (!trailer.active) stepHelipad(rawDt, hero);
       // A perchable edge: Spider-Man standing still (or strolling) near a high roof's lip.
       edge.scan -= rawDt;
       if (edge.scan <= 0) {

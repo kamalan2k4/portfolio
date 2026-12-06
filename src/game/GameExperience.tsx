@@ -19,6 +19,7 @@ import { chooseSuit, offerIdentity, openSuitSelector, reducedMotion as suitMotio
 import { resetSeq, seq, skipSeq } from "./suitup/seq";
 import { impactSpeed, inDanger, rescue, resetRescue } from "./suitup/rescue";
 import { film, resetFilm } from "./film";
+import { playStarkTrailer, prepareTrailer, startTrailer, stopTrailer, trailer } from "./trailer/starkTrailer";
 import { PAD, UNITS, WALK } from "./suitup/dock";
 import { director, endShot } from "./stunts/director";
 import { way } from "./Wayfinding";
@@ -54,7 +55,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
 
   useEffect(() => {
     // Dev-only inspection hook for automated play tests.
-    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way, director, suits: { chooseSuit, transform, skipSeq, reducedMotion: suitMotionPref, suitSwap }, dock: { PAD, WALK, UNITS }, city: { buildings, supportBelow }, rescue: { rescue, inDanger, impactSpeed }, film, motion: { motion, ctl, prefs: useMotionPrefs, ui: useMotionUi, recenter, startMotion }, diag };
+    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way, director, suits: { chooseSuit, transform, skipSeq, reducedMotion: suitMotionPref, suitSwap }, dock: { PAD, WALK, UNITS }, city: { buildings, supportBelow }, rescue: { rescue, inDanger, impactSpeed }, film, trailer: { state: trailer, play: playStarkTrailer, prepare: prepareTrailer, start: startTrailer, stop: stopTrailer }, motion: { motion, ctl, prefs: useMotionPrefs, ui: useMotionUi, recenter, startMotion }, diag };
     const [x, z] = cityPlacement("arrival").viewpoint;
     // Fresh start on every mount (cold or warm): no stale cinematic, time scale or input.
     resetRuntime(x, z);
@@ -110,6 +111,17 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
     }, 3500);
     return () => clearTimeout(id);
   }, [entry, capability]);
+
+  // Dev playback of the Iron Man trailer: `?trailer=stark` plays it once the game is in play.
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" || new URLSearchParams(window.location.search).get("trailer") !== "stark") return;
+    let fired = false;
+    return useGame.subscribe((s) => {
+      if (fired || s.phase !== "play" || s.suitUi !== "none") return;
+      fired = true;
+      setTimeout(() => void playStarkTrailer().catch(() => {}), 600);
+    });
+  }, []);
 
   // The fall ends (or is skipped) → once the city is ready, the arrival begins.
   useEffect(() => {

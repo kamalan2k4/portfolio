@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
-import type { Group } from "three";
+import type { Group, Mesh, Object3D } from "three";
 import { body, fx } from "./fx";
 import type { HeroDef } from "./heroes";
 import { toCharacterSpace, type Vec3 } from "./rig/math";
@@ -8,7 +8,7 @@ import { useHeroModel } from "./rig/model";
 import { bodyTargets, type BodyTargets } from "./rig/posing";
 import { aimArm, PERCH_SEAT, type SpiderPoseName, spiderTargets } from "./rig/spiderPoses";
 import { isGroundRoll, rt, useGame } from "./state";
-import { gestureArm, humanLayer, ROLL_KIND } from "./human/humanPoses";
+import { gestureArm, humanLayer, layerRight, ROLL_KIND, saluteArm } from "./human/humanPoses";
 import { film } from "./film";
 import { rideTargets } from "./rig/ridePose";
 import { cars, isBike } from "./vehicles";
@@ -38,6 +38,22 @@ function dampTargets(c: BodyTargets | null, t: BodyTargets, dt: number, rate: nu
 
 /** Wall run: how far the body tips towards the wall (rad). */
 const WALLRUN_TILT = 0.95;
+
+/** The avatar's smile morph (Ready Player Me heads carry "mouthSmile"). */
+const smileMesh = new WeakMap<Object3D, { mesh: Mesh; index: number } | null>();
+function setSmile(scene: Object3D, k: number) {
+  let found = smileMesh.get(scene);
+  if (found === undefined) {
+    found = null;
+    scene.traverse((o) => {
+      const m = o as Mesh;
+      const i = m.morphTargetDictionary?.mouthSmile;
+      if (!found && i !== undefined && m.morphTargetInfluences) found = { mesh: m, index: i };
+    });
+    smileMesh.set(scene, found);
+  }
+  if (found?.mesh.morphTargetInfluences) found.mesh.morphTargetInfluences[found.index] = k;
+}
 
 const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
 
@@ -223,6 +239,15 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
       rate = fp.rate ?? 12;
       if (fp.sink) pivot.current.position.y -= fp.sink;
     }
+
+    // Film mode, layered over his own walk: the salute, a glance at the lens, the smile.
+    if (human && film.salute !== null) {
+      const s = saluteArm(film.salute);
+      targets = layerRight(targets, s.arm, s.hand, s.w);
+      rate = Math.max(rate, 14);
+    }
+    if (film.look) head = film.look;
+    if (human) setSmile(model.scene, film.smile);
 
     // Whole-body stunts around the pelvis.
     let sx = 0;

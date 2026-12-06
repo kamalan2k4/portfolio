@@ -9,6 +9,7 @@ import { BAY_VIEW, DECK_Y, MARK } from "./bay";
 import { DOCK, dockRate, PAD, RING, strideAt, UNITS, walkAt, WALK } from "./dock";
 import { surfaceBelow } from "../city/layout";
 import { rescue } from "./rescue";
+import { film } from "../film";
 
 /**
  * The suit-up and suit-off cinematics, as one timeline per kind:
@@ -222,7 +223,7 @@ function finish() {
 export function stepSeq(rawDt: number): boolean {
   if (!seq.active) return false;
   // The docking lingers (slower time) on its most mechanical moments.
-  const dt = Math.min(rawDt, 0.05) * (seq.kind === "iron-dock" ? dockRate(seq.t) : 1);
+  const dt = Math.min(rawDt, 0.05) * (seq.kind === "iron-dock" ? dockRate(seq.t) : 1) * film.seqRate;
   const before = seq.t;
   // Wait at the activation beat until the armour (or the suit) has loaded.
   const holdAt = seq.kind === "iron-on" ? IRON.separate - 0.2 : seq.kind === "nano-on" ? NANO.spreadFrom : seq.kind === "iron-catch" ? 0.3 : seq.kind === "nano-catch" ? NANO_CATCH.tap : 0;

@@ -278,3 +278,26 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
   - The source photo isn't in the repo, only the baked `public/models/kamalan-face.jpg`. Re-bake with `python scripts/face/bake_face.py <photo> [out]`.
   - In game (`src/game/rig/model.ts`, the `face` field on the human HeroDef), the head gets the baked map and the body the matching skin. The glasses keep their frames and their lenses are made nearly clear so the eyes read through. Only the texture changes; the head's 3D shape stays the avatar's.
   - Check: `scripts/face/preview.mjs <baseUrl> <outDir>` takes close-ups from six angles.
+- **G16 Iron Man trailer director ("a cinematic journey to Stark Tower"): done.**
+  - `src/game/trailer/starkTrailer.ts` is an in-game director for the 30–38 s cut, following the brief's eight scenes:
+    1. Street level between the downtown towers, a speck circling above them that slips behind the buildings and back.
+    2. The camera lifts off after him, catches up, matches his speed and swings round to his side.
+    3. The run up the avenue: a front three-quarter shot, a low pass with a barrel roll, over the shoulder, and a wide.
+    4. Low and level along the street towards the tower.
+    5. The curve from level flight to vertical (slow motion at the turn), then tracking up the face, then a wide.
+    6. The slow, upright landing on the helipad.
+    7. The game's existing docking sequence: the director starts it and waits for it to finish. Its clock is only sped up between the key moments.
+    8. The walk down to the armour bay, the camera backing away low in front of him: a glance, a two-finger salute and a smile, then in through the door. Hold.
+  - How it's built:
+    - The flight is one Catmull–Rom spline (`starkPath.ts`). Speed is set by distance along it, slow motion by the world clock's rate, yaw from the tangent. There are no teleports, and the path was checked to stay at least 3 m from every building box.
+    - Shots cut on path marks, so every camera is placed from where he actually is.
+    - It's deterministic: everything runs off the frame clock.
+    - While it plays it preloads both models and the armour bay, ignores input, hides the interface, plays silent (the music player pauses on `ku:silence`), and restores the hero, position and camera when it ends or Escape is pressed.
+    - Dev access: `?trailer=stark`, the debug panel button, or `__hero.trailer.play()`.
+  - New in the game:
+    - A sliding glass door in the armour bay's east wall, facing the helipad. It opens for whoever comes near.
+    - A ramp from the pad, which stands 1.2 m above the deck, down to that door. Collision models it as four steps.
+    - The human's two-finger salute (`saluteArm`): fingers to the brow, then a flick out.
+    - The avatar's smile morph.
+    - Film-hook additions: `seqRate`, `salute`, `smile`, `look`.
+  - Recording: `scripts/trailer/record-stark.mjs`, then `encode.py --silent`. The output is `docs/trailers/stark-tower.mp4`, kept out of deploys like the others.

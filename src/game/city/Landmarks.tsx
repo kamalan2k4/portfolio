@@ -1,10 +1,12 @@
-import { useEffect, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
 import {
   BufferGeometry,
   CanvasTexture,
   Color,
   DoubleSide,
   ExtrudeGeometry,
+  type Mesh,
   Float32BufferAttribute,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -19,6 +21,9 @@ import { useDispose } from "@/world/scene/useDispose";
 import { facadeMaterial } from "./facade";
 import { blockCenter, LANDMARKS, registerCylinders } from "./layout";
 import { signClock } from "./Signage";
+import { DECK, DOOR, nearDoor, RAMP, starkDoor } from "./starkDoor";
+import { PAD } from "../suitup/dock";
+import { rt } from "../state";
 
 const center = (id: keyof typeof LANDMARKS) => blockCenter(...LANDMARKS[id].block);
 
@@ -140,6 +145,7 @@ function StarkTower({ kit }: { kit: Kit }) {
       <mesh position={[cx + 2, 82, shaftFront + 0.8]} rotation-z={0.17} material={assets.spine}>
         <boxGeometry args={[6, 118, 1.6]} />
       </mesh>
+      <StarkBayDoor kit={kit} />
       {/* STARK under the deck, facing the street and Times Square. */}
       <mesh position={[cx, 145, shaftFront + 0.25]} material={assets.signMat}>
         <planeGeometry args={[24, 6]} />
@@ -147,6 +153,55 @@ function StarkTower({ kit }: { kit: Kit }) {
       <mesh position={[cx - 13.25, 145, cz - 2]} rotation-y={-Math.PI / 2} material={assets.signMat}>
         <planeGeometry args={[18, 4.5]} />
       </mesh>
+    </group>
+  );
+}
+
+// ---------------------------------------------------------------- Stark armour bay door
+/** The ramp from the helipad down to the bay, and the bay's sliding door (east wall), which opens for whoever comes near. */
+function StarkBayDoor({ kit }: { kit: Kit }) {
+  const door = useRef<Mesh>(null);
+  const mats = useMemo(
+    () => ({
+      door: new MeshStandardMaterial({ color: "#b8e2ff", metalness: 0.5, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false, side: DoubleSide }),
+    }),
+    [],
+  );
+  useDispose(mats.door);
+  useFrame((_, rawDt) => {
+    const want = starkDoor.hold ?? (nearDoor(rt.pos.x, rt.pos.y, rt.pos.z) ? 1 : 0);
+    starkDoor.open += (want - starkDoor.open) * Math.min(1, Math.min(rawDt, 0.05) * 5);
+    if (door.current) door.current.position.z = DOOR.z + starkDoor.open * (DOOR.w + 0.05);
+  });
+  const len = Math.hypot(RAMP.x1 - RAMP.x0, PAD.y - DECK);
+  const slope = Math.atan2(PAD.y - DECK, RAMP.x1 - RAMP.x0);
+  const mid = (RAMP.x0 + RAMP.x1) / 2;
+  return (
+    <group>
+      {/* Ramp: a sloped slab with lit edges, and a landing at the door. */}
+      <mesh position={[mid, (DECK + PAD.y) / 2 - 0.1, RAMP.z]} rotation-z={slope} material={kit.dark}>
+        <boxGeometry args={[len, 0.2, RAMP.w]} />
+      </mesh>
+      {[-1, 1].map((sd) => (
+        <mesh key={sd} position={[mid, (DECK + PAD.y) / 2 + 0.02, RAMP.z + (sd * RAMP.w) / 2]} rotation-z={slope} material={kit.rim}>
+          <boxGeometry args={[len, 0.04, 0.05]} />
+        </mesh>
+      ))}
+      <mesh position={[(DOOR.x + RAMP.x0) / 2, DECK + 0.02, RAMP.z]} material={kit.dark}>
+        <boxGeometry args={[RAMP.x0 - DOOR.x, 0.04, RAMP.w]} />
+      </mesh>
+      {/* The sliding door, just outside the bay's east glass; a header over the opening. */}
+      <mesh ref={door} position={[DOOR.x + 0.06, DECK + DOOR.h / 2, DOOR.z]} material={mats.door}>
+        <boxGeometry args={[0.04, DOOR.h, DOOR.w]} />
+      </mesh>
+      <mesh position={[DOOR.x + 0.04, DECK + DOOR.h + 0.06, DOOR.z]} material={kit.steel}>
+        <boxGeometry args={[0.1, 0.12, DOOR.w + 0.2]} />
+      </mesh>
+      {[-1, 1].map((sd) => (
+        <mesh key={`p${sd}`} position={[DOOR.x + 0.04, DECK + DOOR.h / 2, DOOR.z + (sd * DOOR.w) / 2]} material={kit.steel}>
+          <boxGeometry args={[0.1, DOOR.h, 0.08]} />
+        </mesh>
+      ))}
     </group>
   );
 }

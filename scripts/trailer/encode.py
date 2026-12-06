@@ -1,7 +1,8 @@
 """Encodes a recorded take: JPEG frames + the synthesised score -> H.264 1080p MP4.
 
-Usage: python scripts/trailer/encode.py <ffmpeg> <framesDir> <out.mp4>
-Runs score.py on <framesDir>/cues.json first.
+Usage: python scripts/trailer/encode.py <ffmpeg> <framesDir> <out.mp4> [--silent]
+Runs score.py on <framesDir>/cues.json first, unless --silent (no score, no audio track: the
+Stark Tower trailer from record-stark.mjs).
 """
 
 import os
@@ -10,6 +11,7 @@ import sys
 
 here = os.path.dirname(os.path.abspath(__file__))
 ff, frames, out = sys.argv[1:4]
+silent = "--silent" in sys.argv[4:]
 wav = os.path.join(frames, "score.wav")
 
 
@@ -67,17 +69,22 @@ def merged_cues():
     return out
 
 
-subprocess.run([sys.executable, os.path.join(here, "score.py"), merged_cues(), wav], check=True)
+audio_in = []
+audio_out = ["-an"]
+if not silent:
+    subprocess.run([sys.executable, os.path.join(here, "score.py"), merged_cues(), wav], check=True)
+    audio_in = ["-i", wav]
+    audio_out = ["-c:a", "aac", "-b:a", "192k", "-shortest"]
 subprocess.run(
     [
         ff, "-hide_banner", "-loglevel", "error", "-y",
         "-framerate", "30", "-i", os.path.join(frames, "f%05d.jpg"),
-        "-i", wav,
+        *audio_in,
         "-vf", "scale=in_range=pc:out_range=tv,format=yuv420p", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
         "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-maxrate", "5M", "-bufsize", "10M", "-pix_fmt", "yuv420p",
         "-profile:v", "high", "-movflags", "+faststart",
-        "-c:a", "aac", "-b:a", "192k",
-        "-shortest", out,
+        *audio_out,
+        out,
     ],
     check=True,
 )

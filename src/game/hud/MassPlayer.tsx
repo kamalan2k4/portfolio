@@ -203,6 +203,13 @@ export function MassPlayer({ visible, onSpotify }: { visible: boolean; onSpotify
     [],
   );
 
+  // The trailer plays silent: it asks the music to stop.
+  useEffect(() => {
+    const quiet = () => player.current?.pauseVideo();
+    window.addEventListener("ku:silence", quiet);
+    return () => window.removeEventListener("ku:silence", quiet);
+  }, []);
+
   // Progress while the panel is up.
   useEffect(() => {
     if (!open) return;

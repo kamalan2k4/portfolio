@@ -107,6 +107,11 @@ export const LANDMARK_TIERS: Record<LandmarkId, Tier[]> = {
     { w: 34, d: 28, y0: 150, y1: 154, ghost: true },
     { w: 14, d: 14, y0: 154, y1: 155.2, dx: 13, dz: 6, ghost: true },
     { w: 16, d: 14, y0: 154, y1: 192, dz: -6, ghost: true },
+    // The ramp from the helipad down to the armour bay's door (starkDoor.ts), as steps.
+    { w: 1.10, d: 2.4, y0: 154, y1: 154.3, dx: 2.55, dz: 6, ghost: true },
+    { w: 1.10, d: 2.4, y0: 154, y1: 154.6, dx: 3.65, dz: 6, ghost: true },
+    { w: 1.10, d: 2.4, y0: 154, y1: 154.9, dx: 4.75, dz: 6, ghost: true },
+    { w: 1.10, d: 2.4, y0: 154, y1: 155.2, dx: 5.85, dz: 6, ghost: true },
   ],
   // Limestone setbacks; the lit mast is sculpted.
   empire: [
