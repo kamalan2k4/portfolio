@@ -5,7 +5,7 @@ import type { DistrictId } from "@/content/types";
 import { useWorld } from "@/world/store";
 import { player } from "@/world/input";
 import { cityPlacement } from "./city/CityDistricts";
-import { collide, ISLAND_X, ISLAND_Z, onIsland, raycastBuildings, SKY_LIMIT, supportBelow, surfaceBelow } from "./city/layout";
+import { buildings, collide, ISLAND_X, ISLAND_Z, onIsland, raycastBuildings, SKY_LIMIT, supportBelow, surfaceBelow } from "./city/layout";
 import { beam, body, explode, fx, stepFx } from "./fx";
 import type { HeroId } from "./heroes";
 import { attachDesktopInput, pad, takeTap } from "./input";
@@ -725,6 +725,8 @@ function wallRunStep(dt: number) {
 /** A perchable roof edge near Spider-Man: where to crouch and which way is out. */
 const edge = { ok: false, out: new Vector3(), at: new Vector3(), drop: 0, scan: 0 };
 const PERCH_MIN_DROP = 8;
+/** How far inside the lip his hips sit (the thighs reach out over the drop). */
+const SEAT_IN = 0.14;
 
 /** Looks for a drop of PERCH_MIN_DROP or more within 1.4 m of his feet. */
 function findEdge() {
@@ -749,10 +751,37 @@ function findEdge() {
   const l = Math.hypot(ox, oz);
   if (l < 1e-3) return false;
   edge.out.set(ox / l, 0, oz / l);
-  // Walk out to the lip, then stand just short of it (the footprint still on the roof).
+  // Square to the facade: the roof is a box, so snap "out" to the side it points at and seat
+  // him on that exact lip (hips just inside it, thighs over the drop).
+  const b = buildings.find((b) => !b.hidden && x >= b.minX - 0.05 && x <= b.maxX + 0.05 && z >= b.minZ - 0.05 && z <= b.maxZ + 0.05 && Math.abs(b.top - y) < 0.3);
+  if (b) {
+    const sides: [number, number, number][] = [
+      [1, 0, b.maxX - x],
+      [-1, 0, x - b.minX],
+      [0, 1, b.maxZ - z],
+      [0, -1, z - b.minZ],
+    ];
+    let best: [number, number, number] | null = null;
+    for (const sd of sides) {
+      if (sd[2] > 1.6) continue;
+      const lipX = sd[0] ? (sd[0] > 0 ? b.maxX : b.minX) : x;
+      const lipZ = sd[1] ? (sd[1] > 0 ? b.maxZ : b.minZ) : z;
+      if (y - surfaceBelow(lipX + sd[0] * 1.5, lipZ + sd[1] * 1.5, y) < PERCH_MIN_DROP) continue;
+      if (!best || sd[0] * ox + sd[1] * oz > best[0] * ox + best[1] * oz) best = sd;
+    }
+    if (!best) return false;
+    edge.out.set(best[0], 0, best[1]);
+    // Along the lip, keep clear of the corners.
+    const ax = best[0] ? (best[0] > 0 ? b.maxX : b.minX) - best[0] * SEAT_IN : Math.max(b.minX + 0.6, Math.min(b.maxX - 0.6, x));
+    const az = best[1] ? (best[1] > 0 ? b.maxZ : b.minZ) - best[1] * SEAT_IN : Math.max(b.minZ + 0.6, Math.min(b.maxZ - 0.6, z));
+    edge.at.set(ax, b.top, az);
+    edge.drop = b.top - surfaceBelow(ax + best[0] * 1.6, az + best[1] * 1.6, b.top);
+    return edge.drop >= PERCH_MIN_DROP;
+  }
+  // No box under him (a sculpted landmark): walk out to the lip.
   let t = 0;
   while (t < 1.6 && surfaceBelow(x + edge.out.x * (t + 0.05), z + edge.out.z * (t + 0.05), y + 0.3) > y - 0.3) t += 0.05;
-  edge.at.set(x + edge.out.x * Math.max(0, t - 0.22), y, z + edge.out.z * Math.max(0, t - 0.22));
+  edge.at.set(x + edge.out.x * Math.max(0, t - SEAT_IN), y, z + edge.out.z * Math.max(0, t - SEAT_IN));
   edge.drop = y - surfaceBelow(x + edge.out.x * (t + 1.5), z + edge.out.z * (t + 1.5), y);
   return edge.drop >= PERCH_MIN_DROP;
 }
@@ -772,11 +801,27 @@ function startPerch() {
  * Perched on the edge: crouched, facing out. Jump (or pushing forward) dives off, and holding
  * jump turns the dive into a swing; pulling back or E stands him up on the roof.
  */
-function perchStep(dt: number) {
+function perchStep(dt: number, hero: HeroId) {
   rt.perchT += dt;
   rt.vel.set(0, 0, 0);
   const o = rt.perchOut;
   if (takeTap("jump") || (ctl.move.y > 0.6 && rt.perchT > 0.6)) {
+    if (hero === "ironman") {
+      // Pushes off the ledge and lights the repulsors.
+      rt.mode = "fly";
+      rt.grounded = false;
+      rt.vel.set(o.x * 8, 7, o.z * 8);
+      sfx.whoosh(1);
+      return;
+    }
+    if (hero === "human") {
+      // Slides forward off the ledge and drops.
+      rt.mode = "air";
+      rt.grounded = false;
+      rt.vel.set(o.x * 3.5, 1.5, o.z * 3.5);
+      sfx.whoosh(0.6);
+      return;
+    }
     rt.mode = "air";
     rt.grounded = false;
     rt.vel.set(o.x * 9, 4.5, o.z * 9);
@@ -791,7 +836,7 @@ function perchStep(dt: number) {
 
 function standUp() {
   rt.mode = "ground";
-  rt.pos.addScaledVector(rt.perchOut, -0.45);
+  rt.pos.addScaledVector(rt.perchOut, -0.55);
 }
 
 /** Physics rate: every movement mode integrates in steps of this size. */
@@ -830,7 +875,7 @@ function physicsStep(h: number, hero: HeroId) {
       wallRunStep(h);
       break;
     case "perch":
-      perchStep(h);
+      perchStep(h, hero);
       break;
     case "fly":
       flyStep(h);
@@ -1039,7 +1084,7 @@ export function HeroController() {
       edge.scan -= rawDt;
       if (edge.scan <= 0) {
         edge.scan = 0.12;
-        edge.ok = hero === "spiderman" && rt.mode === "ground" && Math.hypot(rt.vel.x, rt.vel.z) < 6 && rt.pos.y > 10 && findEdge();
+        edge.ok = rt.mode === "ground" && Math.hypot(rt.vel.x, rt.vel.z) < 6 && rt.pos.y > 10 && findEdge();
       }
       const canPerch = edge.ok && rt.mode === "ground";
       if (diag.on) diag.perch = canPerch || rt.mode === "perch" ? edge.at : null;

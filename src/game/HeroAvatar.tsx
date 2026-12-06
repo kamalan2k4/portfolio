@@ -6,7 +6,7 @@ import type { HeroDef } from "./heroes";
 import { toCharacterSpace, type Vec3 } from "./rig/math";
 import { useHeroModel } from "./rig/model";
 import { bodyTargets, type BodyTargets } from "./rig/posing";
-import { aimArm, PERCH_DROP, type SpiderPoseName, spiderTargets } from "./rig/spiderPoses";
+import { aimArm, PERCH_SEAT, type SpiderPoseName, spiderTargets } from "./rig/spiderPoses";
 import { isGroundRoll, rt } from "./state";
 import { humanLayer, ROLL_KIND } from "./human/humanPoses";
 import { rideTargets } from "./rig/ridePose";
@@ -66,7 +66,9 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     // Three-point landings (the arrival's, and hard landings in play) and the perch sink the
     // pelvis; it rises smoothly as he stands.
     const landW = hero.id !== "human" && rt.mode === "ground" ? Math.min(1, rt.landing * 1.6) : 0;
-    const sink = opening.pose === "land3" ? LAND3_DROP : rt.mode === "perch" ? PERCH_DROP : landW * LAND3_DROP;
+    // Sitting on a ledge: the pelvis comes down to seat height above the roof.
+    const seat = model.feet * model.fit - PERCH_SEAT * (hero.height / 1.8);
+    const sink = opening.pose === "land3" ? LAND3_DROP : rt.mode === "perch" ? seat : landW * LAND3_DROP;
     flight.current.sink = damp(flight.current.sink, sink, sink > flight.current.sink ? 40 : 3.5, Math.min(rawDt, 0.05));
     pivot.current.position.y -= flight.current.sink;
 
@@ -165,13 +167,20 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
         input.phase = gait.current;
       } else {
         const flipping = rt.stunt.t < 1;
+        // Off a ledge without a jump (or a long drop): a real fall, snapped in at once so he
+        // never seems to walk on air. The human flails; the suited heroes spread into a dive.
+        const offLedge = rt.jumps === 0 && rt.clock - rt.releasedAt > 1.2;
+        const falling = !flipping && (offLedge || rt.vel.y < -14);
         if (flipping) w.tuck = 1;
+        else if (falling && human) w.fall = 1;
+        else if (falling && rt.vel.y < -3) w.skydive = 1;
         else w.leap = rt.vel.y < -6 ? 0.9 : 0.6;
-        rate = flipping ? 16 : 10;
+        rate = flipping ? 16 : falling ? 18 : 10;
+        if (falling && !human && rt.vel.y < -3) pitch = 0.9;
         if (rt.mode === "air" && hero.id === "spiderman") {
           // Tilt posture: forward dives head-first, back pulls up, sideways leans.
-          pitch = ctl.tiltPitch > 0 ? ctl.tiltPitch * 0.75 : ctl.tiltPitch * 0.45;
-          roll = -ctl.lean * 0.4;
+          pitch += ctl.tiltPitch > 0 ? ctl.tiltPitch * 0.75 : ctl.tiltPitch * 0.45;
+          roll -= ctl.lean * 0.4;
         }
       }
       if (hero.id === "ironman" && rt.attackT < 0.35) {

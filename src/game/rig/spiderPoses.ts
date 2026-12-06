@@ -30,7 +30,9 @@ export type SpiderPoseName =
   | "swing"
   | "coil"
   | "leap"
-  | "perch";
+  | "perch"
+  | "fall"
+  | "skydive";
 
 export interface SpiderPoseInput {
   weights: Partial<Record<SpiderPoseName, number>>;
@@ -90,18 +92,43 @@ const LAND: Pose = {
 };
 
 /**
- * Perched on a roof edge: a deep squat, knees wide, the right hand hanging down between the
- * knees towards the lip, the left forearm resting across the knee. The caller lowers the
- * pelvis by PERCH_DROP.
+ * Sitting on a roof edge, enjoying the view: hips on the lip, thighs straight out over the
+ * drop, shins hanging and slowly swinging (out of step), hands planted on the ledge just
+ * behind the hips, leaning back a touch. The caller lowers the pelvis to seat height
+ * (PERCH_SEAT above the roof) and turns the head over the skyline.
  */
+export const PERCH_SEAT = 0.1;
+/** Kept for callers that size the old squat; the sit uses PERCH_SEAT. */
 export const PERCH_DROP = 0.55;
-const PERCH: Pose = {
-  rightArm: arm([-0.1, -0.97, -0.2], [0.0, -0.96, -0.28], [0, -0.9, 0.42], [0, -1, 0.05]),
-  leftArm: arm([0.3, -0.62, 0.72], [-0.45, -0.35, 0.82], [-0.5, -0.45, 0.74], [0, -0.6, -0.8]),
-  leftLeg: leg([0.45, 0.02, 0.89], [0.1, -0.96, -0.26], [0.12, -0.45, 0.88]),
-  rightLeg: leg([-0.45, 0.02, 0.89], [-0.1, -0.96, -0.26], [-0.12, -0.45, 0.88]),
-  lean: 0.85,
-};
+const SIT_ARM = arm([0.34, -0.84, -0.42], [0.14, -0.9, -0.41], [0.05, -0.3, 0.95], [0, -1, 0.05]);
+function sitPose(clock: number): Pose {
+  const swing = (k: number) => 0.16 * Math.sin(clock * 1.25 + k);
+  const shin = (side: number, k: number) => normalize([side * 0.05, -0.97, 0.2 + swing(k)]);
+  return {
+    leftArm: SIT_ARM,
+    rightArm: mirrorArm(SIT_ARM),
+    leftLeg: leg([0.15, -0.04, 0.99], shin(1, 0), [0.02, -0.45, 0.89]),
+    rightLeg: leg([-0.15, -0.04, 0.99], shin(-1, 2.2), [-0.02, -0.45, 0.89]),
+    lean: -0.1,
+  };
+}
+
+/**
+ * Falling without meaning to (the human off a ledge): arms thrown up and windmilling, legs
+ * bicycling, the body tipping back. Unmistakably not walking.
+ */
+function fallPose(clock: number): Pose {
+  const a = clock * 9;
+  const armL = arm(normalize([0.78, 0.55 + 0.2 * Math.sin(a), 0.2 + 0.35 * Math.cos(a)]), normalize([0.45, 0.85, 0.25 * Math.sin(a + 1)]), normalize([0.3, 0.9, 0.3]), [0, 0, 1]);
+  const armR = arm(normalize([-0.78, 0.55 + 0.2 * Math.sin(a + 2.6), 0.2 + 0.35 * Math.cos(a + 2.6)]), normalize([-0.45, 0.85, 0.25 * Math.sin(a + 3.6)]), normalize([-0.3, 0.9, 0.3]), [0, 0, 1]);
+  const k = clock * 7;
+  const legOf = (side: number, ph: number) => leg(normalize([side * 0.18, -0.75, 0.55 + 0.35 * Math.sin(k + ph)]), normalize([side * 0.05, -0.85, -0.45 - 0.25 * Math.cos(k + ph)]), [0, -0.6, 0.8]);
+  return { leftArm: armL, rightArm: armR, leftLeg: legOf(1, 0), rightLeg: legOf(-1, Math.PI), lean: -0.3 };
+}
+
+/** A controlled free-fall (the suited heroes stepping off): arms and legs spread, chest down. */
+const SKY_ARM = arm([0.9, 0.12, 0.42], [0.62, 0.45, 0.64], [0.5, 0.5, 0.7], [0, -1, 0]);
+const SKY_LEG = leg([0.32, -0.88, -0.35], [0.12, -0.55, -0.83], [0, -0.4, -0.92]);
 
 /** Coiled to jump: knees bent, arms back. */
 const CROUCH_ARM = arm([0.3, -0.86, -0.4], [0.28, -0.8, -0.53], [0.25, -0.5, -0.83], [0, -0.95, 0.25]);
@@ -238,7 +265,11 @@ function poseOf(name: SpiderPoseName, input: SpiderPoseInput, clock: number): Po
     case "leap":
       return { leftArm: LEAP_ARM, rightArm: mirrorArm(LEAP_ARM), leftLeg: LEAP_LEG_L, rightLeg: LEAP_LEG_R, lean: 0.15 };
     case "perch":
-      return PERCH;
+      return sitPose(clock);
+    case "fall":
+      return fallPose(clock);
+    case "skydive":
+      return { leftArm: SKY_ARM, rightArm: mirrorArm(SKY_ARM), leftLeg: SKY_LEG, rightLeg: mirrorLeg(SKY_LEG), lean: 0.2 };
   }
 }
 
@@ -335,6 +366,8 @@ export const SPIDER_POSES: readonly SpiderPoseName[] = [
   "coil",
   "leap",
   "perch",
+  "fall",
+  "skydive",
 ];
 
 /** Keeps a foot's roll when the poses that set it dominate (the soles-together hang). */

@@ -211,4 +211,9 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
   - Test: `scripts/universe-debug.mjs`, 17/17 on dev (panel hidden without the flag; every field checked against the runtime; web search recorded while swinging; docking phase, camera owner and armour state; 19 pieces' flight trails). `--prod` against `next start` also passes: no panel even with `?debug=1`.
   - Regression scripts (`node scripts/<name>.mjs <baseUrl> <outDir>`): `universe-stability`, `-physics`, `-swing`, `-signature`, `-stunts`, `-transform`, `-helipad`, `-suits`, `-motion` and `-debug`, plus vitest (38 tests).
   - Production build: `next build` compiles with no errors or warnings, and all routes generate. Against the production server (`next start`), stability passes and all 46 motion checks pass.
+- **G10 Perch and falling poses: done.**
+  - Perch sit: the edge is found on the building's own box, so he sits exactly on the lip (0.14 m in, clamped away from corners), facing out, legs over the drop with a slow swing, hands planted on the parapet. All three heroes can sit (E / Sit button); the pelvis is lowered by the seat height so he rests on the roof from every angle.
+  - Leaving the perch: Spider-Man dives (hold to swing), Iron Man takes off, Kamalan slides off.
+  - No more air-walking: stepping off a roof snaps into a fall pose (Kamalan flails; the suited heroes go into a skydive) instead of slowly blending the walk cycle.
+  - Regression: signature (perch on the lip 0.14 m, facing out), transform, physics, stability and vitest pass.
 - Music player: type-to-search (needs `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`), plays, closes, keeps playing. Done.

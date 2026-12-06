@@ -190,12 +190,12 @@ function Prompts() {
       )}
       {canPerch && !nearby && mode === "ground" && (
         <p className="rounded-full bg-black/60 px-4 py-2 backdrop-blur-md">
-          <kbd className="font-mono">E</kbd> Perch
+          <kbd className="font-mono">E</kbd> Sit on the edge
         </p>
       )}
       {mode === "perch" && (
         <p className="rounded-full bg-black/60 px-4 py-2 backdrop-blur-md">
-          <kbd className="font-mono">Space</kbd> Dive · hold to swing · <kbd className="font-mono">E</kbd> Stand up
+          <kbd className="font-mono">Space</kbd> {hero === "spiderman" ? "Dive · hold to swing" : hero === "ironman" ? "Take off" : "Jump off"} · <kbd className="font-mono">E</kbd> Stand up
         </p>
       )}
       {(nearCar || mode === "drive") && (

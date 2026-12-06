@@ -29,7 +29,7 @@ export function TouchControls({ hero }: { hero: HeroId }) {
       <div className="pointer-events-none absolute right-3 bottom-4 flex flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)] sm:right-6 sm:bottom-6">
         <div className="flex gap-3">
           {nearby && !driving && <ActionButton label="Open" tap="interact" small />}
-          {!nearby && ((canPerch && mode === "ground") || mode === "perch") && <ActionButton label={mode === "perch" ? "Stand up" : "Perch"} tap="interact" small />}
+          {!nearby && ((canPerch && mode === "ground") || mode === "perch") && <ActionButton label={mode === "perch" ? "Stand up" : "Sit"} tap="interact" small />}
           {(nearCar || driving) && <ActionButton label={driving ? (bike ? "Get off" : "Exit car") : bike ? "Ride" : "Drive"} tap="car" small />}
         </div>
         <div className="flex items-end gap-3">
