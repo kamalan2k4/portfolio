@@ -8,6 +8,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import type { HeroDef } from "../heroes";
 import { MixamoRig } from "./mixamoRig";
 import { buildHuman, type HumanBuild } from "../human/buildHuman";
+import { diag } from "../debug/diag";
 
 const cache = new Map<string, Promise<GLTF>>();
 
@@ -16,6 +17,11 @@ export function loadGltf(url: string) {
   if (!p) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     p = loader.loadAsync(url);
+    diag.assets.set(url, "loading");
+    p.then(
+      () => diag.assets.set(url, "ready"),
+      () => diag.assets.set(url, "failed"),
+    );
     cache.set(url, p);
   }
   return p;

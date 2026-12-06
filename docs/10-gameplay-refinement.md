@@ -193,4 +193,22 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
       - One run missed the iron-turn shot once. The script now logs the director's refusal reason if it happens again.
     - Full regression (swing, signature, stunts, transform, helipad, physics, stability, suits) and vitest all pass.
   - **Not done: physical-device testing.** Validation used Chrome's mobile emulation with simulated sensor events. No real Android or iOS phone was used, so the iOS permission prompt, real sensor noise and the dead-zone/range tuning by hand still need a pass on actual devices.
+- **G9 Diagnostics, regression and release: done.**
+  - Developer diagnostics panel (`src/game/debug/`):
+    - Opens only on a development build with `?debug=1` (for example `localhost:3200/?debug=1#explore`).
+    - The check is constant-folded out of production builds. The built chunks contain none of the panel's code, and the production server ignores `?debug=1`; both are tested.
+  - Live fields, updated per animation frame with no React renders: character, state, grounded, the ground surface (street, building # and roof height, landmark, Stark helipad, or height above it when airborne), position, velocity, physics step (8.33 ms fixed and sub-steps last frame), web anchor, web length, web tension (taut with radial speed, or slack by), cinematic and phase (dock stages named), stunt shot (or the last refusal reason), camera owner, time scale, asset loading per GLB, transformation, armour registry, motion status, app version, asset version and frame rate.
+    - App version is the package version plus the commit, from `next.config` `env`: Vercel's SHA, or local git.
+    - Asset version is the server's ETag and size for each hero model.
+  - Scene overlays (toggles), all drawn from live runtime data:
+    - building colliders within 60 m and the collision capsule
+    - the ground ray
+    - the last web search (every ray, red rejected / green qualified, and the valid facade hits, plus the reticle hit)
+    - the rope and its constraint circle (orange when taut)
+    - the perch point and the helipad zone (detection radius and pad)
+    - recorded armour flight paths (the real trails of every piece in flight, for suit-up, suit-off and docking)
+    - skeletal attachment points (head, spine, hips, forearms, hands, legs, feet)
+  - Test: `scripts/universe-debug.mjs`, 17/17 on dev (panel hidden without the flag; every field checked against the runtime; web search recorded while swinging; docking phase, camera owner and armour state; 19 pieces' flight trails). `--prod` against `next start` also passes: no panel even with `?debug=1`.
+  - Regression scripts (`node scripts/<name>.mjs <baseUrl> <outDir>`): `universe-stability`, `-physics`, `-swing`, `-signature`, `-stunts`, `-transform`, `-helipad`, `-suits`, `-motion` and `-debug`, plus vitest (38 tests).
+  - Production build: `next build` compiles with no errors or warnings, and all routes generate. Against the production server (`next start`), stability passes and all 46 motion checks pass.
 - Music player: type-to-search (needs `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`), plays, closes, keeps playing. Done.

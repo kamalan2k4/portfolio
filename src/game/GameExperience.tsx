@@ -24,6 +24,8 @@ import { ctl, resetControls } from "./motion/adapters";
 import { useMotionPrefs } from "./motion/prefs";
 import { motion, recenter, resetMotionInput } from "./motion/sensors";
 import { startMotion, stopMotion, useMotionUi } from "./motion/ui";
+import { DebugPanel } from "./debug/DebugPanel";
+import { DEBUG_ENABLED, diag } from "./debug/diag";
 
 const QUALITY: Record<Capability["level"], GameQuality> = {
   high: { dpr: [1, 1.75], antialias: true, texScale: 1, bloom: true },
@@ -50,7 +52,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
 
   useEffect(() => {
     // Dev-only inspection hook for automated play tests.
-    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way, director, suits: { chooseSuit, transform, skipSeq, reducedMotion: suitMotionPref, suitSwap }, dock: { PAD, WALK, UNITS }, city: { buildings, supportBelow }, motion: { motion, ctl, prefs: useMotionPrefs, ui: useMotionUi, recenter, startMotion } };
+    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way, director, suits: { chooseSuit, transform, skipSeq, reducedMotion: suitMotionPref, suitSwap }, dock: { PAD, WALK, UNITS }, city: { buildings, supportBelow }, motion: { motion, ctl, prefs: useMotionPrefs, ui: useMotionUi, recenter, startMotion }, diag };
     const [x, z] = cityPlacement("arrival").viewpoint;
     // Fresh start on every mount (cold or warm): no stale cinematic, time scale or input.
     resetRuntime(x, z);
@@ -206,6 +208,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
       />
       {phase === "select" && <CharacterSelect ready={ready} touch={touch} onPlay={play} onExit={onExit} />}
       <GameHud touch={touch} onExit={onExit} teleport={teleport} />
+      {DEBUG_ENABLED && <DebugPanel />}
       {phase === "fall" && !fallDone && <DimensionalFall dpr={QUALITY[level].dpr} onDone={() => setFallDone(true)} />}
       {!ready && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black" role="status">

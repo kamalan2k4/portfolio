@@ -33,6 +33,7 @@ import { avatar, dockPose, IRON, IRON_OFF, seq } from "./seq";
 import { DOCK, groupOffAt, handOff, tipAt, UNITS, unitOf } from "./dock";
 import { gantry } from "./Gantry";
 import { mask, MaskSlot } from "./avatarMask";
+import { diag, trail } from "../debug/diag";
 
 /**
  * The Mark 85 as separate armour components. They stand assembled in the Stark Tower bay
@@ -593,6 +594,7 @@ export function IronArmour() {
         b.copy(p.centre).applyMatrix4(p.object.matrix);
         pos.setXYZ(glowing++, b.x, b.y, b.z);
       }
+      if (flying && diag.on && diag.show.armour) trail(i, b.copy(p.centre).applyMatrix4(p.object.matrix));
     });
     pos.needsUpdate = true;
     glowGeo.setDrawRange(0, glowing);

@@ -20,6 +20,7 @@ import { seq, seqCamera, startSeq, stepSeq } from "./suitup/seq";
 import { onHelipad, PAD } from "./suitup/dock";
 import { cancelShot, director, directorCamera, requestShot, stepDirector, stuntHooks } from "./stunts/director";
 import { ctl, updateControls } from "./motion/adapters";
+import { addHit, addRay, beginRays, diag } from "./debug/diag";
 import { STUNT_FREQ, useMotionPrefs } from "./motion/prefs";
 import { motion, stepMotion, takeShake } from "./motion/sensors";
 
@@ -35,6 +36,8 @@ const target = new Vector3();
 const G = 30;
 const RADIUS = 0.45;
 const HEIGHT = 1.8;
+diag.radius = RADIUS;
+diag.height = HEIGHT;
 
 type Stats = { run: number; sprint: number; jump: number };
 const STATS: Record<HeroId, Stats> = {
@@ -131,11 +134,16 @@ function findAnchor(out: Vector3) {
   const fwdZ = -Math.cos(baseYaw);
   const ground = surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y);
   let best = -Infinity;
+  if (diag.on) beginRays();
   for (const side of SIDES) {
     const yaw = baseYaw + side;
     for (const rise of RISES) {
       const d = anchorDir.set(-Math.sin(yaw), rise, -Math.cos(yaw)).normalize();
       const hit = raycastBuildings(origin.x, origin.y, origin.z, d.x, d.y, d.z, WEB_RANGE);
+      if (diag.on) {
+        const r = hit ? hit.dist : WEB_RANGE;
+        addRay(origin.x, origin.y, origin.z, origin.x + d.x * r, origin.y + d.y * r, origin.z + d.z * r, false);
+      }
       // Facades (and the undersides of overhangs) only.
       if (!hit || hit.normal[1] > 0.5) continue;
       hitP.set(...hit.point);
@@ -155,6 +163,10 @@ function findAnchor(out: Vector3) {
       const ahead = forward / flat;
       if (ahead < 0.15) continue; // never behind him
       // Far enough down the street that the arc carries him forward, not into the wall beside him.
+      if (diag.on && diag.rays.length) {
+        diag.rays[diag.rays.length - 1].ok = true;
+        addHit(hitP);
+      }
       const score = ahead * 2 + Math.min(forward, 36) / 10 - Math.abs(above - 24) / 12 - Math.abs(hit.dist - 42) / 25 - Math.abs(side - ctl.anchorBias) * 0.6 + Math.min(clear, 12) / 12;
       if (score > best) {
         best = score;
@@ -784,6 +796,7 @@ function standUp() {
 
 /** Physics rate: every movement mode integrates in steps of this size. */
 const FIXED = 1 / 120;
+diag.fixed = FIXED;
 
 /** One fixed physics step for the current movement mode. */
 stuntHooks.shootWeb = () => {
@@ -1012,10 +1025,13 @@ export function HeroController() {
 
       // --- movement: fixed 120 Hz steps, so it plays the same at any frame rate ---
       physicsAcc.current = Math.min(physicsAcc.current + dt, FIXED * 14);
+      let steps = 0;
       while (physicsAcc.current >= FIXED) {
         physicsAcc.current -= FIXED;
         physicsStep(FIXED, hero);
+        steps++;
       }
+      diag.steps = steps;
       if (hero === "ironman") ironShots(rawDt);
       stepTransform();
       stepHelipad(rawDt, hero);
@@ -1026,6 +1042,7 @@ export function HeroController() {
         edge.ok = hero === "spiderman" && rt.mode === "ground" && Math.hypot(rt.vel.x, rt.vel.z) < 6 && rt.pos.y > 10 && findEdge();
       }
       const canPerch = edge.ok && rt.mode === "ground";
+      if (diag.on) diag.perch = canPerch || rt.mode === "perch" ? edge.at : null;
       if (canPerch !== game.canPerch) game.set({ canPerch });
       if (takeTap("interact")) {
         const n = game.nearby;

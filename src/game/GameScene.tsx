@@ -26,6 +26,8 @@ import { Gantry } from "./suitup/Gantry";
 import { IronArmour } from "./suitup/IronArmour";
 import { NanoSuit } from "./suitup/NanoSuit";
 import { Wayfinding } from "./Wayfinding";
+import { DebugOverlay } from "./debug/DebugOverlay";
+import { DEBUG_ENABLED } from "./debug/diag";
 
 export type GameQuality = { dpr: [number, number]; antialias: boolean; texScale: number; bloom: boolean };
 
@@ -113,6 +115,7 @@ export default function GameScene({ quality, reducedMotion, paused = false, onRe
         <HeroAvatar key={hero.id} hero={hero} />
         <Effects hero={hero.id} />
         <HeroController />
+        {DEBUG_ENABLED && <DebugOverlay />}
         <ReadyGate onReady={onReady} />
       </MaterialsProvider>
       {quality.bloom && (
