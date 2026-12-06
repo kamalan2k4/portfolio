@@ -108,6 +108,9 @@ export const rt = {
   perchOut: new Vector3(0, 0, -1),
   perchT: 0,
   wallRunT: 0,
+  /** Swings linked without touching down, and when the last web was let go (rt.clock). */
+  chain: 0,
+  releasedAt: -9,
 };
 
 export function resetRuntime(x = 0, z = 10) {
@@ -134,6 +137,8 @@ export function resetRuntime(x = 0, z = 10) {
   rt.lookIdle = 0;
   rt.perchT = 0;
   rt.wallRunT = 0;
+  rt.chain = 0;
+  rt.releasedAt = -9;
 }
 
 /** A ground roll after a fast, hard landing (stunt kind 0 played on the ground). */

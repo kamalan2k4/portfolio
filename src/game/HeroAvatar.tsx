@@ -15,6 +15,7 @@ import { pad } from "./input";
 import { opening } from "./landing";
 import { dropPose, LAND3_DROP, land3Pose } from "./human/scriptedPoses";
 import { avatar, seq, seqTargets } from "./suitup/seq";
+import { director } from "./stunts/director";
 
 const damp = (c: number, t: number, rate: number, dt: number) => c + (t - c) * (1 - Math.exp(-rate * dt));
 
@@ -211,7 +212,8 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
       });
     }
     body.ready = true;
-    fx.thrust = hero.id === "ironman" ? (rt.mode === "fly" ? 0.6 + Math.min(1.2, speed / 40) : 0) : 0;
+    // The boost shot flares the repulsors.
+    fx.thrust = hero.id === "ironman" ? (rt.mode === "fly" ? 0.6 + Math.min(1.2, speed / 40) + director.thrust * 0.9 : 0) : 0;
   });
 
   if (!model) return null;

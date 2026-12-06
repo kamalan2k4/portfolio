@@ -74,4 +74,27 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
     - Wall run: covers 24.9 m, ends by itself, and the kick-off leaves at 10 m/s.
     - Perch: no prompt mid-roof and a prompt at the edge, on the lip 0.22 m in and facing out, holds steady, stands up, and the dive turns into a swing.
   - Pose screenshots were reviewed (perch front and over-shoulder, wall run, landing). The perch hand hangs between the knees rather than touching the ledge.
+- **G5 Stunt director: done.**
+  - `src/game/stunts/director.ts` is the one owner of gameplay cinematics. Moments in play *request* a shot.
+  - The director checks, in order: reduced motion, free play (no suit cinematic or selector), priority, the 9 s global cooldown, a per-shot cooldown, chance (so it isn't every swing), and a framing with clear space round the hero.
+  - It then owns the camera and `rt.timeScale` for the shot and hands both back. Phase changes, suit cinematics, the selector and driving cancel a shot.
+  - Slow motion goes through `rt.timeScale`, which the fixed-step physics and the animation share, so the simulation slows, not only the poses. Shots never change momentum.
+  - Framings are relative to the hero and his direction of travel, and pulled in front of any building in the way.
+  - **Spider-Man release** (fast release, after a chain of two or more swings):
+    - Slow motion at the release, with one of four framings: side left, side right, low front three-quarter, high trailing.
+    - A trick that finishes inside the slow motion (twist, backflip, or a relaxed open pose).
+    - A mid-air web from the wrist to a real facade, only if one is in reach.
+    - Back to speed as it goes taut, with the camera blending to a view behind him.
+  - **Iron Man:**
+    - Boost: afterburner from cruising speed, with a camera alongside and flared repulsors.
+    - Aerial turn: a hard bank at speed, framed from outside the turn.
+    - Heroic landing: a steep, fast descent goes slow-motion about half a second before impact. The superhero landing plays with a restrained impact (smaller than before), then he returns to speed.
+    - Rooftop take-off: a low angle looking up as the repulsors lift him.
+  - The Q stunt key plays the existing 360° orbit, even inside the automatic cooldown.
+  - Not included from the brief's list: depth-of-field post-processing and motion trails. Audio sync is the existing slow-motion muffle with its in and out cues, plus a web "thwip" on the taut beat.
+  - Test: `scripts/universe-stunts.mjs`, 20/20 pass on two consecutive runs:
+    - Release: the chain is counted. The shot starts on a 30 m/s release, time drops to 0.22, and the physics slows too (3.7 m moved against 16.8 m at full speed). The mid-air web lands on a facade, the shot ends on time, and time and camera are handed back. A slow release doesn't trigger it.
+    - Q orbit, cancellation by the selector, and reduced motion skipping shots.
+    - Iron Man boost (down to 0.30, continuing at 75 m/s), turn, landing (0.25 before touchdown) and take-off.
+  - Screenshots of the side and front framings, and of the wrist-and-web beat, were reviewed.
 - Music player: type-to-search (needs `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`), plays, closes, keeps playing. Done.

@@ -17,6 +17,7 @@ import { destinations } from "@/content/destinations";
 import { landingCamera, stepLanding } from "./landing";
 import { reducedMotion as suitMotion, stepSuitSwap, suitSwap } from "./suits";
 import { seq, seqCamera, stepSeq } from "./suitup/seq";
+import { cancelShot, director, directorCamera, requestShot, stepDirector, stuntHooks } from "./stunts/director";
 
 const UP = new Vector3(0, 1, 0);
 const v1 = new Vector3();
@@ -45,25 +46,12 @@ const stunt = (kind: number, dur: number) => {
   rt.stunt.dur = dur;
 };
 
-let reducedMotion = false;
 export const setReducedMotion = (on: boolean) => {
-  reducedMotion = on;
   suitMotion.on = on;
+  // Reduced motion skips the stunt shots; the moves themselves still happen.
+  director.disabled = on;
+  if (on) cancelShot();
 };
-
-/**
- * Cinematic slow motion: time drops to a crawl while the camera sweeps 360° around the hero.
- * Auto-triggered moments respect a longer cooldown than the stunt key, so it stays special.
- */
-function cinematic(manual: boolean) {
-  if (reducedMotion || rt.cine.t < 1 || rt.cine.cool > 0) return;
-  rt.cine.t = 0;
-  rt.cine.dur = 2.2;
-  rt.cine.yaw0 = rt.camYaw;
-  rt.cine.cool = manual ? 2.6 : 8;
-  useGame.getState().set({ cinematic: true });
-  slowmoAudio(true);
-}
 
 /** Q: each hero's signature stunt, framed by a cinematic. */
 function signatureStunt(hero: HeroId) {
@@ -107,7 +95,7 @@ function signatureStunt(hero: HeroId) {
     stunt(0, 0.85);
   }
   sfx.whoosh(1.2);
-  cinematic(true);
+  requestShot("orbit", { manual: true });
 }
 
 /** Web reach and the useful anchor height band above the hand. */
@@ -191,6 +179,8 @@ function shootWeb(): boolean {
   rt.webShot = 0;
   rt.webCool = 0.25;
   rt.webT = 0;
+  // Swings linked without touching down build a chain (for the release cinematic).
+  rt.chain = rt.clock - rt.releasedAt < 1.6 ? rt.chain + 1 : 1;
   sfx.thwip();
   return true;
 }
@@ -204,9 +194,10 @@ function land(impact: number, hero?: HeroId) {
   // Iron Man's superhero landing: a hard, fast touchdown from flight.
   if (hero === "ironman" && wasFlying && impact > 16) {
     rt.landing = 1;
-    explode(v1.copy(rt.pos).setY(rt.pos.y + 0.1), 0.5);
-    cinematic(false);
+    // A restrained impact: dust and a ring, no crater.
+    explode(v1.copy(rt.pos).setY(rt.pos.y + 0.1), 0.32);
   }
+  rt.chain = 0;
   if (impact > 20) {
     rt.shake = Math.max(rt.shake, Math.min(1, impact / 40));
     if (impact > 32) explode(v1.copy(rt.pos).setY(rt.pos.y + 0.1), 0.35);
@@ -394,9 +385,10 @@ function onFootStep(dt: number, hero: HeroId) {
       rt.jumps = 1;
       sfx.jump();
       if (hero === "ironman") {
-        // Iron Man takes off instead of jumping.
+        // Iron Man takes off instead of jumping; from a rooftop it can be a shot.
         rt.mode = "fly";
         rt.vel.y = 12;
+        if (rt.pos.y > 8) requestShot("iron-takeoff");
       }
     } else if (hero === "ironman") {
       rt.mode = "fly";
@@ -438,13 +430,16 @@ function swingStep(dt: number) {
   const ground = surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y);
   if (rt.anchor.y - rt.ropeLength < ground + 2) rt.ropeLength = Math.max(6, rt.ropeLength - 9 * dt);
   // Let go (button released) or the rope went slack over the top: momentum carries on.
-  if (!pad.jumpHeld || rt.pos.y > rt.anchor.y - 1) releaseWeb();
+  // The release cinematic's mid-air web holds until the shot hands control back.
+  const held = pad.jumpHeld || director.active === "swing-release";
+  if (!held || rt.pos.y > rt.anchor.y - 1) releaseWeb();
 }
 
 /** Releases the web: velocity is kept as it is (no added lift); fast exits throw a fitting trick. */
 function releaseWeb() {
   rt.mode = "air";
   rt.webCool = 0.18;
+  rt.releasedAt = rt.clock;
   const sp = rt.vel.length();
   rt.releaseE = (sp * sp) / 2 + G * rt.pos.y;
   if (sp > 18) {
@@ -452,7 +447,14 @@ function releaseWeb() {
     const kind = rt.vel.y > 8 ? 1 : rt.vel.y > 2 ? 3 : 0;
     stunt(kind, 0.75);
     sfx.whoosh(0.8);
-    if (sp > 30 && Math.random() < 0.35) cinematic(false);
+  }
+  // The signature release: fast, out of a real swing, after a chain of them. The director
+  // decides (cooldowns, chance, camera room). The trick is shortened to finish in slow motion
+  // before the next web; one framing in four holds a relaxed open pose instead of a flip.
+  if (sp > 30 && rt.webT > 0.6 && rt.chain >= 2 && rt.vel.y > -2 && requestShot("swing-release")) {
+    const trick = [3, 1, -1, 3][director.variant];
+    if (trick < 0) rt.stunt.t = 1;
+    else stunt(trick, 0.32);
   }
 }
 
@@ -489,6 +491,34 @@ function flyStep(dt: number) {
   }
   // Land by descending onto a surface.
   if (pad.down && rt.pos.y - surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y) < 0.4) land(Math.max(-rt.vel.y, rt.vel.length() * 0.6), "ironman");
+}
+
+/** Iron Man's in-play shots, checked once a frame. */
+const ironWatch = { sprint: false, heading: 0, turnFor: 0 };
+function ironShots(rawDt: number) {
+  const sp = rt.vel.length();
+  const hs = Math.hypot(rt.vel.x, rt.vel.z);
+  const heading = Math.atan2(rt.vel.x, rt.vel.z);
+  const turn = Math.atan2(Math.sin(heading - ironWatch.heading), Math.cos(heading - ironWatch.heading)) / Math.max(rawDt * rt.timeScale, 1e-3);
+  ironWatch.heading = heading;
+  if (rt.mode === "fly") {
+    // Boost: hitting the afterburner from cruising speed.
+    if (pad.sprint && !ironWatch.sprint && sp > 12 && sp < 45) requestShot("iron-boost");
+    // A hard, sustained bank at speed.
+    ironWatch.turnFor = hs > 28 && Math.abs(turn) > 1.3 ? ironWatch.turnFor + rawDt : 0;
+    if (ironWatch.turnFor > 0.25) {
+      director.turnSign = Math.sign(turn);
+      if (requestShot("iron-turn")) ironWatch.turnFor = 0;
+    }
+    // Heroic landing: dropping fast and steeply onto a surface about half a second away.
+    const ground = surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y);
+    const tti = (rt.pos.y - ground) / Math.max(1e-3, -rt.vel.y);
+    if (rt.vel.y < -16 && hs < 10 && tti > 0.2 && tti < 0.6 && onIsland(rt.pos.x, rt.pos.z)) {
+      director.ground.set(rt.pos.x + rt.vel.x * tti, ground, rt.pos.z + rt.vel.z * tti);
+      requestShot("iron-land");
+    }
+  }
+  ironWatch.sprint = pad.sprint;
 }
 
 function wallStep(dt: number) {
@@ -677,6 +707,11 @@ function standUp() {
 const FIXED = 1 / 120;
 
 /** One fixed physics step for the current movement mode. */
+stuntHooks.shootWeb = () => {
+  rt.webCool = 0;
+  return shootWeb();
+};
+
 function physicsStep(h: number, hero: HeroId) {
   switch (rt.mode) {
     case "ground":
@@ -800,18 +835,13 @@ export function HeroController() {
       game.toggleSlowmo();
       slowmoAudio(!game.slowmo);
     }
-    // Cinematics run in real time; the world crawls underneath.
-    rt.cine.cool = Math.max(0, rt.cine.cool - rawDt);
-    if (rt.cine.t < 1) {
-      rt.cine.t = Math.min(1, rt.cine.t + Math.min(rawDt, 0.05) / rt.cine.dur);
-      if (rt.cine.t >= 1) {
-        game.set({ cinematic: false });
-        if (!useGame.getState().slowmo) slowmoAudio(false);
-      }
-    }
+    // Stunt shots run in real time and own the time scale while they play; the world (physics
+    // and animation alike) crawls underneath. Anything that invalidates a shot cancels it.
+    if (director.active && (game.phase !== "play" || seq.active || suitSwap.active || rt.mode === "drive" || game.suitUi === "selector")) cancelShot();
+    const shotScale = stepDirector(rawDt);
     const arriving = game.phase === "landing";
-    const goalScale = rt.cine.t < 1 ? 0.18 : game.slowmo ? 0.28 : 1;
-    rt.timeScale += (goalScale - rt.timeScale) * Math.min(1, rawDt * 8);
+    if (shotScale !== null) rt.timeScale = shotScale;
+    else rt.timeScale += ((game.slowmo ? 0.28 : 1) - rt.timeScale) * Math.min(1, rawDt * 8);
     // The arrival drives the hero and the clock itself.
     // Physics is fixed-step and sub-stepped, so a slow frame (down to 10 fps) can be caught up in
     // full instead of slowing the whole game down.
@@ -883,6 +913,7 @@ export function HeroController() {
         physicsAcc.current -= FIXED;
         physicsStep(FIXED, hero);
       }
+      if (hero === "ironman") ironShots(rawDt);
       // A perchable edge: Spider-Man standing still (or strolling) near a high roof's lip.
       edge.scan -= rawDt;
       if (edge.scan <= 0) {
@@ -1023,19 +1054,9 @@ function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero
     camera.updateProjectionMatrix();
     return;
   }
-  if (rt.cine.t < 1) {
-    // 360° slow-motion sweep around the hero, low and close, easing in and out.
-    const e = rt.cine.t < 0.5 ? 2 * rt.cine.t * rt.cine.t : 1 - (-2 * rt.cine.t + 2) ** 2 / 2;
-    const a = rt.cine.yaw0 + Math.PI * 2 * e;
-    const r = 4.6 - Math.sin(rt.cine.t * Math.PI) * 1.2;
-    target.copy(rt.pos).addScaledVector(UP, 1.1);
-    camPos.set(target.x + Math.sin(a) * r, target.y + 0.4 + Math.sin(rt.cine.t * Math.PI) * 0.8, target.z + Math.cos(a) * r);
-    camPos.y = Math.max(camPos.y, surfaceBelow(camPos.x, camPos.z, camPos.y) + 0.3);
-    camState.pos.lerp(camPos, 1 - Math.exp(-dt * 10));
-    camera.position.copy(camState.pos);
-    camera.lookAt(target);
-    camera.fov += (48 - camera.fov) * Math.min(1, dt * 4);
-    camera.updateProjectionMatrix();
+  // A stunt shot owns the camera while it plays (the director keeps it out of walls).
+  if (directorCamera(camera, camState.pos, dt)) {
+    camState.roll = 0;
     return;
   }
   if (rt.mode === "perch" && rt.lookIdle > 4) {
