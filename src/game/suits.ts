@@ -1,7 +1,8 @@
 import { titleChime } from "@/lib/music";
 import { sfx } from "@/lib/sound";
 import type { HeroId } from "./heroes";
-import { useGame } from "./state";
+import { rt, useGame } from "./state";
+import { director } from "./stunts/director";
 import { seq, type SeqKind, startSeq } from "./suitup/seq";
 
 /**
@@ -53,25 +54,102 @@ export function closeSuitUi() {
   sfx.close();
 }
 
-/** The cinematic for a change: Iron Man's armour deploys and returns, Spider-Man's nanotech flows on and off. */
-function cinematicFor(from: HeroId, to: HeroId): SeqKind | null {
-  if (to === "ironman" && from === "human") return "iron-on";
-  if (to === "spiderman" && from === "human") return "nano-on";
-  if (to === "human" && from === "ironman") return "iron-off";
-  if (to === "human" && from === "spiderman") return "nano-off";
-  return null;
+const onKind = (h: HeroId): SeqKind | null => (h === "ironman" ? "iron-on" : h === "spiderman" ? "nano-on" : null);
+const offKind = (h: HeroId): SeqKind | null => (h === "ironman" ? "iron-off" : h === "spiderman" ? "nano-off" : null);
+
+/**
+ * Transformation manager. A change always plays its own cinematic where the hero is standing
+ * (the armour and the nanotech follow his live position). If he isn't somewhere safe to stand
+ * (mid-air, swinging, on a wall, flying, in a vehicle) the request is *queued* until he is on
+ * his feet, rather than swapping suits abruptly. Iron Man is guided down to the surface below.
+ * Suit to suit chains the two cinematics: the old suit comes off, then the new one goes on.
+ * Reduced motion keeps the quick holographic change (the user's explicit setting).
+ */
+export const transform = {
+  /** Waiting for a safe place to change into this. */
+  pending: null as HeroId | null,
+  /** After the current suit-off finishes, put this one on. */
+  chain: null as HeroId | null,
+};
+
+const setPending = (id: HeroId | null) => {
+  if (useGame.getState().suitPending !== id) useGame.getState().set({ suitPending: id });
+};
+
+function quickChange(id: HeroId) {
+  Object.assign(suitSwap, { active: true, t: 0, to: id, swapped: false });
+  sfx.whoosh(1.1);
+  titleChime();
 }
 
 export function chooseSuit(id: HeroId) {
   const g = useGame.getState();
   g.set({ suitUi: "none" });
-  if (id === g.hero) return;
-  // Under reduced motion, or mid-air / in a vehicle, or suit to suit: the quick holographic change.
-  const kind = cinematicFor(g.hero, id);
-  if (kind && !reducedMotion.on && startSeq(kind)) return;
-  Object.assign(suitSwap, { active: true, t: 0, to: id, swapped: false });
-  sfx.whoosh(1.1);
-  titleChime();
+  if (id === g.hero) {
+    // Picking the suit you're already in cancels a queued change.
+    transform.pending = transform.chain = null;
+    setPending(null);
+    return;
+  }
+  if (reducedMotion.on) {
+    transform.pending = transform.chain = null;
+    setPending(null);
+    quickChange(id);
+    return;
+  }
+  transform.pending = id;
+  transform.chain = null;
+  setPending(id);
+  tryStartTransform();
+}
+
+/** Safe to start a suit cinematic: on his feet, past any landing hold, nothing else playing. */
+export function safeToTransform() {
+  const g = useGame.getState();
+  return g.phase === "play" && !seq.active && !suitSwap.active && !director.active && rt.mode === "ground" && rt.grounded && rt.landing <= 0.3;
+}
+
+/** Starts the queued change if he's somewhere safe. Returns true when a cinematic started. */
+export function tryStartTransform(): boolean {
+  const id = transform.pending;
+  if (!id) return false;
+  // Perched: stand up off the lip first.
+  if (rt.mode === "perch") {
+    rt.mode = "ground";
+    rt.pos.addScaledVector(rt.perchOut, -0.45);
+  }
+  if (!safeToTransform()) return false;
+  const from = useGame.getState().hero;
+  let kind: SeqKind | null;
+  if (from === "human") kind = onKind(id);
+  else if (id === "human") kind = offKind(from);
+  else {
+    // Suit to suit: take this one off, then put the next one on.
+    kind = offKind(from);
+    transform.chain = id;
+  }
+  if (!kind || !startSeq(kind)) {
+    transform.chain = null;
+    return false;
+  }
+  transform.pending = null;
+  setPending(transform.chain);
+  sfx.whoosh(0.8);
+  return true;
+}
+
+/** Once a frame: chains suit-to-suit changes and starts queued ones when it's safe. */
+export function stepTransform() {
+  if (transform.chain && !seq.active && useGame.getState().hero === "human") {
+    transform.pending = transform.chain;
+    transform.chain = null;
+  }
+  if (transform.pending) tryStartTransform();
+}
+
+export function resetTransform() {
+  transform.pending = transform.chain = null;
+  setPending(null);
 }
 
 /** Advances the quick-change; returns true on the frame the suit switches. */

@@ -15,7 +15,7 @@ import { rt, useGame } from "./state";
 import { cars, heading, hitCars, hitCarsAlong, isBike, nearestCar, park, stepCars } from "./vehicles";
 import { destinations } from "@/content/destinations";
 import { landingCamera, stepLanding } from "./landing";
-import { reducedMotion as suitMotion, stepSuitSwap, suitSwap } from "./suits";
+import { reducedMotion as suitMotion, stepSuitSwap, stepTransform, suitSwap, transform } from "./suits";
 import { seq, seqCamera, stepSeq } from "./suitup/seq";
 import { cancelShot, director, directorCamera, requestShot, stepDirector, stuntHooks } from "./stunts/director";
 
@@ -472,10 +472,16 @@ function constrainRope() {
 
 function flyStep(dt: number) {
   const boost = pad.sprint;
-  const speed = boost ? 78 : 26;
+  let speed = boost ? 78 : 26;
   // Fly where the camera looks; strafe and climb on top.
   v1.set(0, 0, 0).addScaledVector(look, pad.move.y).addScaledVector(camR, pad.move.x * 0.8);
   v1.y += (pad.up ? 1 : 0) - (pad.down ? 1 : 0);
+  if (transform.pending) {
+    // A suit change is waiting: guide him to the island, then straight down to land on it.
+    if (!onIsland(rt.pos.x, rt.pos.z)) v1.set(-rt.pos.x, 0, -rt.pos.z);
+    else v1.set(0, -1, 0);
+    speed = 22;
+  }
   if (v1.lengthSq() > 1) v1.normalize();
   v1.multiplyScalar(speed);
   const rate = boost ? 1.6 : 2.6;
@@ -914,6 +920,7 @@ export function HeroController() {
         physicsStep(FIXED, hero);
       }
       if (hero === "ironman") ironShots(rawDt);
+      stepTransform();
       // A perchable edge: Spider-Man standing still (or strolling) near a high roof's lip.
       edge.scan -= rawDt;
       if (edge.scan <= 0) {

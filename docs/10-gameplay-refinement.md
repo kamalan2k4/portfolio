@@ -97,4 +97,17 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
     - Q orbit, cancellation by the selector, and reduced motion skipping shots.
     - Iron Man boost (down to 0.30, continuing at 75 m/s), turn, landing (0.25 before touchdown) and take-off.
   - Screenshots of the side and front framings, and of the wrist-and-web beat, were reviewed.
+- **G6 Transformations: done.**
+  - The transformation manager (`transform` in `src/game/suits.ts`) never swaps suits abruptly.
+  - Queueing: a change requested when he isn't safely on his feet (mid-air, swinging, on a wall, flying, in a vehicle) is queued, and a HUD line says what's needed ("Land to change into…", "Leave the vehicle…"). Iron Man is guided to the island and straight down. The cinematic starts once he's grounded, any landing hold is over and no stunt shot is playing.
+  - A perched hero steps back onto the roof and changes at once.
+  - Suit to suit chains the two cinematics: the old suit comes off, then the new one goes on.
+  - Picking your current suit cancels a queued change. Reduced motion keeps the quick holographic change (the user's explicit setting).
+  - The cinematics follow the live position and facing (`rt.pos`, `rt.yaw`): armour flight targets, the nanotech root and the camera path. The checks confirm they play where he landed.
+  - Test: `scripts/universe-transform.mjs`, 15/15 pass:
+    - Mid-air: queued, no swap in the air, nano-on starts on landing with 0.000 m drift, ends as Spider-Man.
+    - Spider-Man to Iron Man: nano-off, then iron-on, without moving.
+    - Iron Man in flight to human: guided down with the HUD line, iron-off on the ground.
+    - Cancel, the perch case, and the reduced-motion quick change.
+    - The test skips through each cinematic once its start, kind and position are checked. The cinematics themselves are unchanged.
 - Music player: type-to-search (needs `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`), plays, closes, keeps playing. Done.

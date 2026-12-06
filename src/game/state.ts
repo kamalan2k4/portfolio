@@ -30,6 +30,8 @@ type GameState = {
   suitFocus: HeroId;
   /** A suit-up / suit-off cinematic is playing, its beat (message) and armour groups locked. */
   seq: "iron-on" | "iron-off" | "nano-on" | "nano-off" | null;
+  /** A suit change waiting for a safe place to stand. */
+  suitPending: HeroId | null;
   seqBeat: number;
   seqLocked: number;
   setHero: (h: HeroId) => void;
@@ -53,6 +55,7 @@ export const useGame = create<GameState>()((set) => ({
   suitUi: "none",
   suitFocus: "ironman",
   seq: null,
+  suitPending: null,
   seqBeat: -1,
   seqLocked: 0,
   setHero: (hero) => set({ hero }),

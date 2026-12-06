@@ -16,7 +16,7 @@ import { TouchControls } from "./TouchControls";
 import { SoundToggle } from "@/components/sound/SoundToggle";
 import { sfx } from "@/lib/sound";
 import { finishLanding } from "../landing";
-import { openSuitSelector } from "../suits";
+import { openSuitSelector, suitInfo } from "../suits";
 import { SuitUi } from "./SuitUi";
 import { SuitupHud } from "./SuitupHud";
 import { HeroHud } from "./HeroHud";
@@ -154,6 +154,9 @@ function Prompts() {
   const vehicle = useGame((s) => s.vehicle) ?? "car";
   const mode = useGame((s) => s.mode);
   const canPerch = useGame((s) => s.canPerch);
+  const pending = useGame((s) => s.suitPending);
+  const seqKind = useGame((s) => s.seq);
+  const hero = useGame((s) => s.hero);
   const locked = useGame((s) => s.locked);
   const overlay = useWorld((s) => s.overlay);
   if (overlay !== "none") return null;
@@ -164,6 +167,17 @@ function Prompts() {
         <button type="button" className="pointer-events-auto btn btn-primary" onClick={() => useWorld.getState().openPanel(nearby)}>
           <kbd className="rounded border border-night/30 px-1.5 font-mono text-xs">E</kbd> Open {destinationById(nearby).name}
         </button>
+      )}
+      {pending && !seqKind && (
+        <p role="status" className="rounded-full border border-aqua/40 bg-black/70 px-4 py-2 text-aqua backdrop-blur-md">
+          {mode === "drive"
+            ? `Leave the vehicle to change into ${suitInfo(pending).label}`
+            : hero === "ironman" && mode === "fly"
+              ? `Landing to change into ${suitInfo(pending).label}…`
+              : mode === "ground"
+                ? `Changing into ${suitInfo(pending).label}…`
+                : `Land to change into ${suitInfo(pending).label}`}
+        </p>
       )}
       {canPerch && !nearby && mode === "ground" && (
         <p className="rounded-full bg-black/60 px-4 py-2 backdrop-blur-md">
