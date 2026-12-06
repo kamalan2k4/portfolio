@@ -264,3 +264,11 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
     - `encode.py` repairs capture dropouts and merges cues from partial re-records.
     - `score.py` synthesises the score from the recorded cue points: drone, riser, kuthu-style drums, brass stabs and booms on the hits, and a harmonic-minor lead on the poster beats. No samples.
   - Game side: `src/game/film.ts` is a film-mode hook that is inert unless a script sets it. It lets a shot own the camera and clock, set a pose, draw a web line, or place the hero kinematically. Place labels hide while a shot owns the camera. No gameplay change: signature, physics, rescue, landing, stunts and vitest all pass.
+- **G14 Music: mass & swag playlist (default player): done.**
+  - Spotify doesn't allow its website or login page inside another site: open.spotify.com's `frame-ancestors` only lists Spotify's own domains, and accounts.spotify.com sends `X-Frame-Options: deny`. Its embed plays only 30-second previews when the visitor isn't signed in.
+  - So the default player (`src/game/hud/MassPlayer.tsx`) is a curated list (`massTracks.ts`): five each from Tamil, Telugu and Kannada cinema, songs plus BGMs (Rolex Theme, Fear Theme). Every track is the label's own upload (Sony Music South, Sun TV, T-Series Telugu/Kannada, Aditya Music, Hombale Films), checked through YouTube oEmbed for channel, title and embedding. No official Kannada BGM upload was found, so Kannada is five songs.
+  - Playback is YouTube's IFrame API on the privacy-enhanced host. It plays full length for every visitor with no sign-in. Our own controls: play/pause, previous/next, −10/+10 s, a seek bar, and shuffle. It moves on when a track ends and skips a track that's been taken down. Keys inside the player don't reach the game.
+  - YouTube requires the player to be visible (at least 200 × 200) while it plays. With the list folded away the panel is the video plus the controls, and closing it pauses.
+  - If `NEXT_PUBLIC_SPOTIFY_CLIENT_ID` is ever set, "Use your Spotify instead" switches to the G12 Spotify player.
+  - The Spotify-embed preview player and its server search route (`/api/spotify/search`, `SPOTIFY_CLIENT_SECRET`) are removed.
+  - Test: `scripts/universe-music.mjs` (real YouTube, 15 checks).

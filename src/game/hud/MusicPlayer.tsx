@@ -3,18 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { configured } from "@/lib/spotify/auth";
 import { connect, cycleRepeat, livePosition, myPlaylists, next, play, previous, queue, restore, search, seek, setShuffle, setVolume, signOut, type SpPlaylist, type SpTrack, toggle, useSpotify } from "@/lib/spotify/player";
-import { PreviewPlayer } from "./PreviewPlayer";
+import { MassPlayer } from "./MassPlayer";
 
 /**
  * The in-game music player. With the Spotify app configured, visitors connect their own
  * Spotify (a one-time sign-in in a small popup that closes itself) and everything happens in
  * this panel: search, their playlists, play, pause, next, previous, seek, volume, shuffle,
  * repeat and queue, with the music playing in this tab (Spotify's Web Playback SDK). Without
- * the app, or by choice, it falls back to preview mode (Spotify's embed).
+ * the app, or by choice, it's the curated mass & swag playlist (YouTube embed, no sign-in).
  */
 export function MusicPlayer({ visible }: { visible: boolean }) {
   const [preview, setPreview] = useState(false);
-  if (!configured() || preview) return <PreviewPlayer visible={visible} onConnect={configured() ? () => setPreview(false) : undefined} />;
+  if (!configured() || preview) return <MassPlayer visible={visible} onSpotify={configured() ? () => setPreview(false) : undefined} />;
   return <SpotifyPlayer visible={visible} onPreview={() => setPreview(true)} />;
 }
 
@@ -91,7 +91,7 @@ function SpotifyPlayer({ visible, onPreview }: { visible: boolean; onPreview: ()
   const start = async (opts: Parameters<typeof play>[0]) => {
     setNote("");
     if (sp.status === "premium-required") {
-      setNote("Spotify only lets Premium accounts play inside other apps. Switch to preview mode below to listen.");
+      setNote("Spotify only lets Premium accounts play inside other apps. Switch to the mass playlist below to listen.");
       return;
     }
     try {
@@ -186,7 +186,7 @@ function SpotifyPlayer({ visible, onPreview }: { visible: boolean; onPreview: ()
               </p>
             )}
             <button type="button" onClick={onPreview} className="w-full rounded-xl border border-white/15 px-3 py-2 text-xs text-white/75 hover:bg-white/10">
-              Listen without signing in (previews)
+              Listen without signing in (mass playlist)
             </button>
           </div>
         ) : (
@@ -270,7 +270,7 @@ function SpotifyPlayer({ visible, onPreview }: { visible: boolean; onPreview: ()
             )}
             {sp.status === "premium-required" && (
               <button type="button" onClick={onPreview} className="mt-2 w-full rounded-xl border border-white/15 px-3 py-2 text-xs text-white/80 hover:bg-white/10">
-                Switch to preview mode
+                Switch to the mass playlist
               </button>
             )}
 
