@@ -8,7 +8,8 @@ import { useHeroModel } from "./rig/model";
 import { bodyTargets, type BodyTargets } from "./rig/posing";
 import { aimArm, PERCH_SEAT, type SpiderPoseName, spiderTargets } from "./rig/spiderPoses";
 import { isGroundRoll, rt, useGame } from "./state";
-import { humanLayer, ROLL_KIND } from "./human/humanPoses";
+import { gestureArm, humanLayer, ROLL_KIND } from "./human/humanPoses";
+import { film } from "./film";
 import { rideTargets } from "./rig/ridePose";
 import { cars, isBike } from "./vehicles";
 import { pad } from "./input";
@@ -204,6 +205,25 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
       }
     }
 
+    // Film mode (trailer takes): the shot's pose and orientation.
+    const fp = film.pose;
+    if (fp) {
+      targets = fp.iron
+        ? bodyTargets({ flight: 0, brake: 0, talk: 0, cheer: 0, hipsHands: 0, wave: 0, crouch: 0, ...fp.iron }, clock.elapsedTime)
+        : spiderTargets({ weights: fp.weights ?? {}, swingHand: "right", phase: fp.phase }, clock.elapsedTime);
+      if (fp.pockets) targets = humanLayer(targets, fp.pockets, null).targets;
+      if (fp.likeThis !== undefined) {
+        const g = gestureArm(0, fp.likeThis);
+        targets = { ...targets, rightArm: g.arm, hands: { left: targets.hands?.left ?? g.hand, right: g.hand } };
+        head = g.head;
+      }
+      if (fp.head) head = fp.head;
+      pitch = fp.pitch ?? 0;
+      roll = fp.roll ?? 0;
+      rate = fp.rate ?? 12;
+      if (fp.sink) pivot.current.position.y -= fp.sink;
+    }
+
     // Whole-body stunts around the pelvis.
     let sx = 0;
     let sy = 0;
@@ -216,8 +236,8 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
       else if (rt.stunt.kind === 2) sy = e;
       else sz = e;
     }
-    flight.current.pitch = down ? pitch : damp(flight.current.pitch, pitch, 5, dt);
-    flight.current.roll = damp(flight.current.roll, roll, 4, dt);
+    flight.current.pitch = down || fp?.snap ? pitch : damp(flight.current.pitch, pitch, 5, dt);
+    flight.current.roll = fp?.snap ? roll : damp(flight.current.roll, roll, 4, dt);
     flight.current.lastYaw = rt.yaw;
     tilt.current.rotation.set(flight.current.pitch + sx, sy, flight.current.roll + sz, "YXZ");
 

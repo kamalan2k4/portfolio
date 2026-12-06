@@ -17,6 +17,7 @@ import { destinations } from "@/content/destinations";
 import { landingCamera, stepLanding } from "./landing";
 import { reducedMotion as suitMotion, stepSuitSwap, stepTransform, suitSwap, transform } from "./suits";
 import { seq, seqCamera, startSeq, stepSeq } from "./suitup/seq";
+import { film } from "./film";
 import { enterDanger, fallTimeScale, goDown, impactSpeed, inDanger, LETHAL, rescue } from "./suitup/rescue";
 import { HEROES } from "./heroes";
 import { loadGltf } from "./rig/model";
@@ -993,7 +994,8 @@ export function HeroController() {
     const arriving = game.phase === "landing";
     // A fall Kamalan won't survive slows the world right down while he suits up.
     const fallScale = fallTimeScale(rawDt);
-    if (shotScale !== null) rt.timeScale = shotScale;
+    if (film.timeScale !== null) rt.timeScale = film.timeScale;
+    else if (shotScale !== null) rt.timeScale = shotScale;
     else if (fallScale !== null) rt.timeScale += (fallScale - rt.timeScale) * Math.min(1, rawDt * 12);
     else rt.timeScale += ((game.slowmo ? 0.28 : 1) - rt.timeScale) * Math.min(1, rawDt * 8);
     // The arrival drives the hero and the clock itself.
@@ -1089,14 +1091,15 @@ export function HeroController() {
       let steps = 0;
       while (physicsAcc.current >= FIXED) {
         physicsAcc.current -= FIXED;
-        physicsStep(FIXED, hero);
+        // Film mode can place the hero itself (a scripted take).
+        if (!film.kinematic) physicsStep(FIXED, hero);
         steps++;
       }
       diag.steps = steps;
       // Falling off a height as Kamalan: slow time and offer the suit-up (once per fall).
       // (Read fresh: a landing this frame may have just put him down.)
       const fall = useGame.getState().fall;
-      if (fall === "none" && !seq.active && inDanger(hero)) {
+      if (fall === "none" && !seq.active && !film.kinematic && inDanger(hero)) {
         if (director.active) cancelShot();
         enterDanger();
         // Have both suits ready to go on in the air.
@@ -1146,6 +1149,10 @@ export function HeroController() {
     rt.landing = Math.max(0, rt.landing - dt * 1.6);
     fx.web.on = rt.mode === "swing" || rt.mode === "zip";
     fx.web.to.copy(rt.mode === "swing" ? rt.anchor : rt.zipTarget);
+    if (film.web) {
+      fx.web.on = true;
+      fx.web.to.copy(film.web);
+    }
     stepCars(dt, rt.pos, rt.mode === "drive" && playing ? { throttle: ctl.move.y, steer: ctl.move.x, brake: pad.jumpHeld, boost: ctl.sprint } : null, (p, power) => explode(p, power));
     stepFx(dt);
     rt.speed = rt.vel.length();
@@ -1195,6 +1202,7 @@ export function HeroController() {
 
     // --- cinematic camera ---
     updateCamera(camera, rawDt, game.phase, hero, game.suitUi === "selector");
+    if (film.camera) film.camera(camera, rawDt);
     if (playing) updateAim(camera);
   });
 

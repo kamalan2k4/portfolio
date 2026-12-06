@@ -1,0 +1,41 @@
+import type { PerspectiveCamera, Vector3 } from "three";
+import type { SpiderPoseName } from "./rig/spiderPoses";
+
+/**
+ * Film mode: a hook for recording trailers (scripts/trailer). Inert unless a script sets it.
+ * While set, a shot can own the camera, the clock, the hero's pose and orientation, the web
+ * line, and move the hero kinematically (physics paused) so a take is the same every time.
+ */
+export type FilmPose = {
+  /** Spider-style pose weights (also drives the human and Iron Man off the flight path). */
+  weights?: Partial<Record<SpiderPoseName, number>>;
+  /** Iron Man's own poses (wave / cheer / hips hands / crouch / flight). */
+  iron?: Partial<Record<"flight" | "brake" | "talk" | "cheer" | "hipsHands" | "wave" | "crouch", number>>;
+  /** Seconds into the "this" hand (flat palm, palm down: "I like this") on the right arm. */
+  likeThis?: number;
+  /** Hands in pockets (the human's swagger), 0..1. */
+  pockets?: number;
+  phase?: number;
+  head?: { turn: number; nod: number; tilt: number };
+  /** Whole-body orientation about the pelvis (radians) and how fast it follows. */
+  pitch?: number;
+  roll?: number;
+  snap?: boolean;
+  /** Pelvis lowered by this (m). */
+  sink?: number;
+  rate?: number;
+};
+
+export const film = {
+  /** Physics paused: the shot places the hero itself each frame. */
+  kinematic: false,
+  timeScale: null as number | null,
+  camera: null as ((camera: PerspectiveCamera, dt: number) => void) | null,
+  pose: null as FilmPose | null,
+  /** Draw the web line from his hand to here. */
+  web: null as Vector3 | null,
+};
+
+export function resetFilm() {
+  Object.assign(film, { kinematic: false, timeScale: null, camera: null, pose: null, web: null });
+}

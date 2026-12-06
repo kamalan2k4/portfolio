@@ -24,7 +24,7 @@ const POCKET_L: ArmTarget = { upper: [0.22, -0.95, -0.2], fore: [-0.08, -0.82, 0
 const mirrorArm = (a: ArmTarget): ArmTarget => ({ upper: [-a.upper[0], a.upper[1], a.upper[2]], fore: [-a.fore[0], a.fore[1], a.fore[2]], fingers: [-a.fingers[0], a.fingers[1], a.fingers[2]], palm: [-a.palm[0], a.palm[1], a.palm[2]] });
 const POCKET_R = mirrorArm(POCKET_L);
 
-function gestureArm(kind: number, t: number): { arm: ArmTarget; hand: HandShape; head: { turn: number; nod: number; tilt: number } } {
+export function gestureArm(kind: number, t: number): { arm: ArmTarget; hand: HandShape; head: { turn: number; nod: number; tilt: number } } {
   if (kind === 0) {
     // Forearm level across the body, palm flat and down, a small side-to-side "this".
     const sway = Math.sin(t * 8) * 0.18 * ramp(t, 0.35, 0.55);

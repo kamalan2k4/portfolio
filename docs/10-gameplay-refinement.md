@@ -241,3 +241,26 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
     - Create an app at developer.spotify.com, tick Web API and Web Playback SDK, and add the redirect URIs `https://kamalan-cs.vercel.app/spotify-callback` and `http://127.0.0.1:3200/spotify-callback`.
     - Set `NEXT_PUBLIC_SPOTIFY_CLIENT_ID` in Vercel and `.env.local`, add your account (and any testers) under User Management, then redeploy.
   - Test: `scripts/universe-spotify.mjs`, 20 checks against **mocked** Spotify endpoints and a stand-in SDK (popup sign-in, PKCE exchange, device, playlists, search, play, pause/next/previous, seek, shuffle, repeat, queue, token on every call, mini player, reload restore, log out, free account). **Not yet tried against a real Spotify account**: no client ID or account was available here.
+- **G13 Trailers: done (promo only, not on the site).**
+  - Three one-minute cuts in `docs/trailers/` (Iron Man, Spider-Man, Kamalan), 1920×1080, 30 fps, H.264 + AAC, about 30–38 MB each. `.vercelignore` keeps them, and the recorder, out of deployments.
+  - Each cut has the same structure:
+    - A title-card cold open ("ONE CITY." / "ONE MAN." / the hero's line).
+    - The portal drop and the parachute arrival.
+    - Character selection and the suit-up.
+    - The hero's own action montage.
+    - The poster moment, then an end card.
+  - The poster moment:
+    - Iron Man holds his hover in front of the screen, and a crane over his shoulder reveals it from his angle. He answers it with the flat palm, then orbits round to finish with the screen behind him.
+    - Spider-Man zips down upside down beside "I LIKE THIS.", waves, flips and makes a three-point landing. He then clings to the tower under the screen and answers it.
+    - Kamalan strolls up, hands in pockets, and the screen fills the frame.
+  - Swagger shots:
+    - Iron Man: wave and hands-on-hips.
+    - Spider-Man: the upside-down "hi", a front flip and the three-point landing.
+    - Kamalan: gestures and the bike.
+    - Kamalan's cut ends on the cliffhanger: the SUIT UP prompt, then the Mark 85 catching him in the air.
+  - Pipeline (`scripts/trailer/`):
+    - `record.mjs` drives Chrome at 1080p on a virtual clock (rAF, `performance.now` and `Date.now` are stepped), so every frame renders fully and every take is the same.
+    - `shots.js` holds the shot list, the letterbox and title overlay, and the cameras.
+    - `encode.py` repairs capture dropouts and merges cues from partial re-records.
+    - `score.py` synthesises the score from the recorded cue points: drone, riser, kuthu-style drums, brass stabs and booms on the hits, and a harmonic-minor lead on the poster beats. No samples.
+  - Game side: `src/game/film.ts` is a film-mode hook that is inert unless a script sets it. It lets a shot own the camera and clock, set a pose, draw a web line, or place the hero kinematically. Place labels hide while a shot owns the camera. No gameplay change: signature, physics, rescue, landing, stunts and vitest all pass.

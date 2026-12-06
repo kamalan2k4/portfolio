@@ -1,4 +1,5 @@
 import { useFrame } from "@react-three/fiber";
+import { film } from "./film";
 import { useMemo, useRef } from "react";
 import { CanvasTexture, type Group, MeshBasicMaterial, SRGBColorSpace, Vector3 } from "three";
 import { destinations } from "@/content/destinations";
@@ -75,7 +76,8 @@ function PlacePanel({ id, name, description, accent }: { id: DistrictId; name: s
     const d = Math.hypot(rt.pos.x - x, rt.pos.z - z);
     // Readable from mid-range; out of the way up close and far off.
     const a = Math.min(1, Math.max(0, (150 - d) / 40)) * Math.min(1, Math.max(0.75, (d - 6) / 18));
-    g.current.visible = a > 0.01;
+    // Trailer shots (film mode) frame the city clean, without the AR labels.
+    g.current.visible = a > 0.01 && !film.camera;
     if (!g.current.visible) return;
     const m = g.current.children[0] as unknown as { material: MeshBasicMaterial };
     m.material.opacity = a;
