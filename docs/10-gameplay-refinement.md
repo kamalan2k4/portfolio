@@ -272,3 +272,9 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
   - If `NEXT_PUBLIC_SPOTIFY_CLIENT_ID` is ever set, "Use your Spotify instead" switches to the G12 Spotify player.
   - The Spotify-embed preview player and its server search route (`/api/spotify/search`, `SPOTIFY_CLIENT_SECRET`) are removed.
   - Test: `scripts/universe-music.mjs` (real YouTube, 15 checks).
+- **G15 Your face on the human hero: done.**
+  - `scripts/face/bake_face.py` bakes a front portrait onto the avatar's own head texture. It rasterises the head mesh's UVs to 3D positions and normals, then projects each texel into the photo through landmark-matched mapping (eyes, brows, hairline, nose, mouth, chin). Because the photo lands on the 3D head and isn't a decal, the face holds up from the front, three-quarter, side and above.
+  - The tone is normalised: the photo's shading and features (brows, moustache, goatee, eyes) are kept as luminance ratios over a fair, warm skin tone. The blend fades out over an oval around the face and on surfaces turned away from the camera, so the sides and neck carry on in the same tone with no seam. The body's skin uses the same tone.
+  - The source photo isn't in the repo, only the baked `public/models/kamalan-face.jpg`. Re-bake with `python scripts/face/bake_face.py <photo> [out]`.
+  - In game (`src/game/rig/model.ts`, the `face` field on the human HeroDef), the head gets the baked map and the body the matching skin. The glasses keep their frames and their lenses are made nearly clear so the eyes read through. Only the texture changes; the head's 3D shape stays the avatar's.
+  - Check: `scripts/face/preview.mjs <baseUrl> <outDir>` takes close-ups from six angles.

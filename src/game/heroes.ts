@@ -11,6 +11,8 @@ export type HeroDef = {
   accent: string;
   /** GLB url, or "procedural:human" for the hero built in code. */
   model: string;
+  /** A baked face texture for the head and the matching skin colour for the body (RPM avatars). */
+  face?: { map: string; skin: string };
   profile: RigProfile;
   height: number;
   powers: string[];
@@ -58,6 +60,8 @@ export const HEROES: Record<HeroId, HeroDef> = {
     tagline: "No powers. Just style, parkour and the fastest ride in the city.",
     accent: "#38bdf8",
     model: "/models/kamalan.glb",
+    // The face and skin baked from Kamalan's portrait (scripts/face/bake_face.py).
+    face: { map: "/models/kamalan-face.jpg", skin: "#d8a07c" },
     profile: { ...MIXAMO_PROFILE, fingers: HUMAN_FINGERS },
     height: 1.78,
     powers: ["Signature moves: the 'this' hand, hair flick, shades adjust", "Parkour vaults and dodge rolls", "Swagger walk, hands in pockets", "Steals the show behind any wheel"],

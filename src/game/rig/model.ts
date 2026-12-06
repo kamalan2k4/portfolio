@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
-import { type Object3D, PMREMGenerator, type Vector3 } from "three";
+import { Color, type Mesh, type MeshStandardMaterial, type Object3D, PMREMGenerator, SRGBColorSpace, type Texture, TextureLoader, type Vector3 } from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -49,6 +49,54 @@ export function fitModel(scene: Object3D, hero: HeroDef, human?: HumanBuild): He
   return { scene, rig, fit, pelvis, feet: pelvis.y - feet, human };
 }
 
+const faces = new Map<string, Promise<Texture>>();
+function loadFace(url: string) {
+  let p = faces.get(url);
+  if (!p) {
+    p = new TextureLoader().loadAsync(url).then((t) => {
+      // glTF texture conventions.
+      t.flipY = false;
+      t.colorSpace = SRGBColorSpace;
+      t.anisotropy = 8;
+      return t;
+    });
+    faces.set(url, p);
+  }
+  return p;
+}
+
+/** Puts the baked face on the head and the matching skin tone on the body (hands, neck). */
+function applyFace(scene: Object3D, face: NonNullable<HeroDef["face"]>, map: Texture) {
+  scene.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.isMesh) return;
+    const mat = m.material as MeshStandardMaterial;
+    if (m.name === "Wolf3D_Head") {
+      const c = mat.clone();
+      c.map = map;
+      c.needsUpdate = true;
+      m.material = c;
+    } else if (m.name === "Wolf3D_Glasses") {
+      // Keep the frames solid but make the lenses nearly clear, so the eyes read through them.
+      const c = mat.clone();
+      c.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace(
+          "#include map_fragment",
+          "#include map_fragment\n  if (diffuseColor.a < 0.9) diffuseColor.a *= 0.3;",
+        );
+      };
+      c.customProgramCacheKey = () => "kamalan-glasses";
+      m.material = c;
+    } else if (m.name === "Wolf3D_Body") {
+      const c = mat.clone();
+      c.map = null;
+      c.color = new Color(face.skin);
+      c.needsUpdate = true;
+      m.material = c;
+    }
+  });
+}
+
 /** Loads (once) and clones the hero's rigged model, normalised to the hero's height. */
 /** `onFail` lets a cinematic that waits for the model go ahead without it when loading fails. */
 export function useHeroModel(hero: HeroDef, onFail?: () => void): HeroModel | null {
@@ -71,10 +119,11 @@ export function useHeroModel(hero: HeroDef, onFail?: () => void): HeroModel | nu
     }
     let alive = true;
     let scene: Object3D | null = null;
-    loadGltf(hero.model)
-      .then((gltf) => {
+    Promise.all([loadGltf(hero.model), hero.face ? loadFace(hero.face.map).catch(() => null) : null])
+      .then(([gltf, face]) => {
         if (!alive) return;
         scene = cloneSkinned(gltf.scene);
+        if (hero.face && face) applyFace(scene, hero.face, face);
         scene.traverse((o) => {
           o.frustumCulled = false;
         });
