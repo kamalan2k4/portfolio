@@ -18,6 +18,7 @@ import { sfx } from "@/lib/sound";
 import { finishLanding } from "../landing";
 import { openSuitSelector, suitInfo } from "../suits";
 import { SuitUi } from "./SuitUi";
+import { FallDown, FallPrompt } from "./FallHud";
 import { SuitupHud } from "./SuitupHud";
 import { HeroHud } from "./HeroHud";
 import { MusicPlayer } from "./MusicPlayer";
@@ -43,6 +44,7 @@ function HudBody({ touch, onExit, teleport }: { touch: boolean; onExit: () => vo
   const phase = useGame((s) => s.phase);
   const suitUi = useGame((s) => s.suitUi);
   const seq = useGame((s) => s.seq);
+  const fall = useGame((s) => s.fall);
   const overlay = useWorld((s) => s.overlay);
   const hero = HEROES[heroId];
   const open = useWorld((s) => s.openOverlay);
@@ -63,8 +65,10 @@ function HudBody({ touch, onExit, teleport }: { touch: boolean; onExit: () => vo
     );
   if (phase !== "play") return phase === "intro" ? <Intro name={hero.name} accent={hero.accent} tagline={hero.tagline} /> : null;
   if (seq) return <SuitupHud />;
+  if (fall === "down") return <FallDown onExit={onExit} />;
   return (
     <>
+      {fall === "danger" && suitUi === "none" && <FallPrompt />}
       <Welcome />
       <HeroHud />
       <SpeedLines />

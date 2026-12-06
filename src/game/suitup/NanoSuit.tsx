@@ -7,7 +7,7 @@ import { body } from "../fx";
 import { HEROES } from "../heroes";
 import { useHeroModel } from "../rig/model";
 import { rt } from "../state";
-import { avatar, NANO, NANO_OFF, seq, seqTargets } from "./seq";
+import { avatar, NANO_OFF, nanoTimes, seq, seqTargets } from "./seq";
 
 /**
  * The nanotech suit-up: Kamalan taps the emblem on his chest and the suit flows out from it
@@ -21,8 +21,9 @@ const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 2 * x * x : 1 -
 /** The suit's radius from the emblem at time t. */
 function radius() {
   const t = seq.t;
+  const NANO = nanoTimes();
   // Past the end of the spread it keeps growing, so the glowing front leaves the feet.
-  if (seq.kind === "nano-on") return NANO.radius * ease((t - NANO.spreadFrom) / (NANO.spreadTo - NANO.spreadFrom)) + (t >= NANO.spreadFrom ? 0.04 : 0) + Math.max(0, t - NANO.spreadTo) * 1.5;
+  if (seq.kind === "nano-on" || seq.kind === "nano-catch") return NANO.radius * ease((t - NANO.spreadFrom) / (NANO.spreadTo - NANO.spreadFrom)) + (t >= NANO.spreadFrom ? 0.04 : 0) + Math.max(0, t - NANO.spreadTo) * 1.5;
   return NANO.radius * (1 - ease((t - NANO_OFF.from) / (NANO_OFF.to - NANO_OFF.from)));
 }
 
@@ -56,7 +57,8 @@ export function NanoSuit() {
     nano.uNanoC.value.copy(body.chest).addScaledVector(new Vector3(-Math.sin(rt.yaw), 0, -Math.cos(rt.yaw)), 0.1);
     if (emblem.current) {
       const t = seq.t;
-      const on = seq.kind === "nano-on";
+      const on = seq.kind === "nano-on" || seq.kind === "nano-catch";
+      const NANO = nanoTimes();
       const pulse = on ? Math.max(0, Math.min(1, (t - NANO.tap) / 0.2)) * (1 - Math.max(0, Math.min(1, (t - NANO.spreadFrom - 0.4) / 0.5))) : Math.max(0, Math.min(1, (t - NANO_OFF.to + 0.4) / 0.3)) * (1 - Math.max(0, Math.min(1, (t - NANO_OFF.to) / 0.6)));
       emblem.current.visible = pulse > 0.01;
       emblem.current.position.copy(nano.uNanoC.value);

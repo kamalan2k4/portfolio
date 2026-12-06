@@ -1,4 +1,5 @@
-// The arrival only: skips the fall, then shoots the landing beats.
+// The arrival only: skips the fall, then shoots the landing beats (portal, parachute open,
+// gliding, cut away, slow motion, three-point landing, welcome).
 // Usage: node scripts/universe-landing.mjs <baseUrl> <outDir>
 import { chromium } from "@playwright/test";
 const [base, out] = process.argv.slice(2);
@@ -19,9 +20,16 @@ const land = async (cond, name) => {
   await shot(name);
 };
 await land(() => window.__hero.opening.t > 0.6, "m1_portal");
-await land(() => window.__hero.rt.pos.y < 30, "m2_track");
-await land(() => window.__hero.rt.pos.y < 10, "m3_slowmo");
+await land(() => window.__hero.opening.chuteAt >= 0, "m2_chute_pull");
+await land(() => window.__hero.opening.chuteAt >= 0 && window.__hero.opening.t - window.__hero.opening.chuteAt > 0.5, "m2b_chute_inflating");
+await land(() => window.__hero.rt.pos.y < 22, "m2c_chute_glide");
+await page.waitForFunction(() => window.__hero.rt.pos.y < 12, null, { timeout: 60000, polling: 16 });
+const sink = await page.evaluate(() => window.__hero.rt.vel.y);
+console.log(`${sink > -10 ? "PASS" : "FAIL"} under the canopy he sinks slowly (${sink.toFixed(1)} m/s at 12 m)`);
+await shot("m2d_chute_low");
+await land(() => window.__hero.opening.cutAt >= 0, "m2e_cutaway");
 await land(() => window.__hero.rt.pos.y < 3, "m3b_slowmo");
+await land(() => window.__hero.opening.cutAt >= 0 && window.__hero.opening.t - window.__hero.opening.cutAt > 1.0, "m3c_canopy_away");
 await land(() => window.__hero.opening.since > 0.15, "m4_impact");
 await land(() => window.__hero.opening.since > 2.0, "m5_welcome");
 await land(() => window.__hero.game.getState().phase === "play", "m6_play");

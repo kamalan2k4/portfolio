@@ -236,6 +236,13 @@ body {
   from { transform: translate(-50%, -50%) scale(0); opacity: 1; }
   to { transform: translate(-50%, -50%) scale(1); opacity: 0; }
 }
+@keyframes uv-fall-down {
+  0% { background: rgba(255, 255, 255, 0.55); }
+  8% { background: rgba(80, 0, 0, 0.35); }
+  60% { background: rgba(20, 0, 0, 0.7); }
+  100% { background: rgba(0, 0, 0, 0.96); }
+}
+.uv-fall-down { animation: uv-fall-down 4s ease-out both; }
 .uv-reveal { animation: uv-reveal 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .uv-word { display: inline-block; animation: uv-word 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .uv-line-in { animation: uv-line-in 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }

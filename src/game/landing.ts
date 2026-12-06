@@ -7,14 +7,16 @@ import { rt, useGame } from "./state";
 import { offerIdentity } from "./suits";
 
 /**
- * The arrival: a portal tears open over the city, the human drops out of it feet first,
- * time slows in the last metres, and he hits a three-point landing that sends a shockwave
- * across the plaza. Then "WELCOME TO MY WORLD" and control is handed over.
+ * The arrival: a portal tears open over the city, the human drops out of it feet first, pulls
+ * a parachute and glides down over the plaza, cuts it away a few metres up, time slows for
+ * the last of the drop, and he hits a three-point landing that sends a shockwave across the
+ * plaza. Then "WELCOME TO MY WORLD" and control is handed over. (The parachute is only for
+ * this arrival: falling off a building in play is a suit-up or nothing, see suitup/rescue.ts.)
  *
  * Times are real seconds (the slow motion is the world, not the timeline).
  */
 
-export type OpeningPose = "drop" | "land3" | null;
+export type OpeningPose = "drop" | "chute" | "land3" | null;
 
 export const opening = {
   /** Real seconds since the drop began. */
@@ -31,7 +33,13 @@ export const opening = {
   x: 0,
   z: 0,
   active: false,
+  /** Real seconds (opening.t) the parachute opened and was cut away; -1 = not yet. */
+  chuteAt: -1,
+  cutAt: -1,
 };
+
+/** Height (m) where he pulls the parachute, the canopy's descent rate, and where he cuts away. */
+export const CHUTE = { open: 58, sink: 8.5, cut: 6.5 };
 
 const START_Y = 108;
 /** Height (m) where time slows for the last of the fall. */
@@ -41,7 +49,7 @@ const HANDOVER_AT = 3.1;
 
 export function startLanding() {
   const [x, z] = cityPlacement("arrival").viewpoint;
-  Object.assign(opening, { t: 0, since: -1, pose: "drop", portal: 0, slow: 1, x, z, active: true });
+  Object.assign(opening, { t: 0, since: -1, pose: "drop", portal: 0, slow: 1, x, z, active: true, chuteAt: -1, cutAt: -1 });
   rt.pos.set(x, START_Y, z);
   rt.vel.set(0, -12, 0);
   rt.yaw = 0;
@@ -60,6 +68,7 @@ export function finishLanding() {
   opening.pose = null;
   opening.portal = 0;
   opening.slow = 1;
+  if (opening.chuteAt >= 0 && opening.cutAt < 0) opening.cutAt = opening.t;
   rt.pos.set(opening.x, surfaceBelow(opening.x, opening.z, 2), opening.z);
   rt.vel.set(0, 0, 0);
   rt.mode = "ground";
@@ -88,12 +97,26 @@ export function stepLanding(rawDt: number): number {
 
   if (opening.since < 0) {
     const height = rt.pos.y - ground;
-    // Slow motion for the last metres.
-    const goal = height < SLOW_FROM ? 0.12 : 1;
+    // The parachute: pulled high over the plaza, cut away a few metres up.
+    if (opening.chuteAt < 0 && height < CHUTE.open) {
+      opening.chuteAt = opening.t;
+      opening.pose = "chute";
+      sfx.whoosh(1.1);
+    }
+    const underCanopy = opening.chuteAt >= 0 && opening.cutAt < 0;
+    if (underCanopy && height < CHUTE.cut) {
+      opening.cutAt = opening.t;
+      opening.pose = "drop";
+      sfx.whoosh(0.7);
+    }
+    // Slow motion for the last metres, once he's dropping free again.
+    const goal = height < (opening.chuteAt >= 0 ? CHUTE.cut : SLOW_FROM) && !underCanopy ? 0.2 : 1;
     if (goal < 1 && opening.slow === 1) slowmoAudio(true);
     opening.slow += (goal - opening.slow) * Math.min(1, real * 10);
     const dt = real * opening.slow;
-    rt.vel.y -= 26 * dt;
+    // The canopy bites: the fall eases to a steady sink rate.
+    if (underCanopy) rt.vel.y += (-CHUTE.sink - rt.vel.y) * Math.min(1, dt * 3.6);
+    else rt.vel.y -= 26 * dt;
     rt.pos.y += rt.vel.y * dt;
     if (rt.pos.y <= ground) {
       rt.pos.y = ground;
@@ -143,6 +166,15 @@ export function landingCamera(pos: Vector3, look: Vector3): { fov: number; rate:
     pos.set(p.x + 3, ground + 1.6, p.z - 22);
     look.set(p.x, Math.max(p.y - 6, ground + 20), p.z);
     return { fov: 58, rate: 30 };
+  }
+  if (opening.chuteAt >= 0 && opening.cutAt < 0) {
+    // Under the canopy: a slow orbit from below, the chute and the skyline above him.
+    const u = opening.t - opening.chuteAt;
+    const a = 2.2 + u * 0.35;
+    const r = 12.5 - Math.min(1, u / 2) * 3;
+    pos.set(p.x + Math.sin(a) * r, Math.max(ground + 1.5, p.y - 2.6), p.z + Math.cos(a) * r);
+    look.set(p.x, p.y + 3.4, p.z);
+    return { fov: 60, rate: u < 0.05 ? 6 : 5 };
   }
   if (h > SLOW_FROM) {
     // Tracking alongside the fall.

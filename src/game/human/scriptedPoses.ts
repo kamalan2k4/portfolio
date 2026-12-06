@@ -105,3 +105,24 @@ export function chestTap(t: number, k: number): BodyTargets {
   s.rightArm = { upper: mix(r.upper, tap.upper, k), fore: mix(r.fore, tap.fore, k), fingers: mix(r.fingers, tap.fingers, k), palm: mix(r.palm, tap.palm, k) };
   return s;
 }
+
+/**
+ * Down after a fall he didn't survive: face-down (the caller tips the body forward), one arm
+ * flung past the head, the other by his side, one knee drawn up, palms on the ground.
+ */
+export function downPose(): BodyTargets {
+  const left: ArmTarget = { upper: [0.55, 0.82, 0.12], fore: [0.35, 0.93, 0.1], fingers: [0.3, 0.94, 0.15], palm: [0, 0, 1] };
+  const right: ArmTarget = { upper: [-0.22, -0.95, 0.15], fore: [-0.12, -0.97, 0.18], fingers: [-0.1, -0.96, 0.25], palm: [0, 0.1, 1] };
+  const straight: LegTarget = { thigh: [0.1, -0.99, 0.05], shin: [0.08, -0.99, 0.05], toe: [0.1, -0.75, 0.65] };
+  const bent: LegTarget = { thigh: [-0.45, -0.85, 0.2], shin: [-0.2, -0.8, -0.55], toe: [-0.1, -0.7, 0.7] };
+  return { leftArm: left, rightArm: right, leftLeg: straight, rightLeg: bent, lean: 0, hands: { left: OPEN, right: OPEN } };
+}
+
+/** Under the parachute: both hands up on the steering toggles, legs together, a gentle sway. */
+export function chutePose(t: number): BodyTargets {
+  const s = Math.sin(t * 1.6) * 0.05;
+  const left: ArmTarget = { upper: add([0.42, 0.9, 0.05], [0, 0, s]), fore: add([0.12, 0.98, 0.12], [0, 0, s]), fingers: [0.1, 0.98, 0.15], palm: [-0.95, 0, 0.2] };
+  const right = mirrorArm({ upper: add([0.42, 0.9, 0.05], [0, 0, -s]), fore: add([0.12, 0.98, 0.12], [0, 0, -s]), fingers: [0.1, 0.98, 0.15], palm: [-0.95, 0, 0.2] });
+  const leg: LegTarget = { thigh: [0.06, -0.96, 0.27], shin: [0.04, -0.97, -0.22], toe: [0, -0.6, 0.8] };
+  return { leftArm: left, rightArm: right, leftLeg: leg, rightLeg: mirrorLeg(leg), lean: 0.02, hands: { left: FIST, right: FIST } };
+}

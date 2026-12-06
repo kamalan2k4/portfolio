@@ -7,6 +7,8 @@ import type { HeroId } from "../heroes";
 import { rt, useGame } from "../state";
 import { BAY_VIEW, DECK_Y, MARK } from "./bay";
 import { DOCK, dockRate, PAD, RING, strideAt, UNITS, walkAt, WALK } from "./dock";
+import { surfaceBelow } from "../city/layout";
+import { rescue } from "./rescue";
 
 /**
  * The suit-up and suit-off cinematics, as one timeline per kind:
@@ -17,9 +19,12 @@ import { DOCK, dockRate, PAD, RING, strideAt, UNITS, walkAt, WALK } from "./dock
  *  - nano-off: the suit flows back into the emblem.
  *  - iron-dock: on the Stark Tower helipad, a gantry rises and its arms take the armour off
  *              piece by piece as he walks through it; the pieces return to chamber 03.
+ *  - iron-catch / nano-catch: Kamalan falling off a height. Time is slowed; the Mark 85 streaks
+ *              in from the tower and locks on around him in the air, and he flies out; or the
+ *              nanotech flows over him mid-fall and he webs away (see rescue.ts).
  * Times are real seconds. Everything is skippable (Esc / Skip).
  */
-export type SeqKind = "iron-on" | "iron-off" | "nano-on" | "nano-off" | "iron-dock";
+export type SeqKind = "iron-on" | "iron-off" | "nano-on" | "nano-off" | "iron-dock" | "iron-catch" | "nano-catch";
 
 export const IRON = {
   idConfirmed: 1.8,
@@ -37,12 +42,18 @@ export const IRON = {
 export const IRON_OFF = { releaseAt: (g: number) => 0.8 + 0.42 * (5 - g), end: 5.4 };
 export const NANO = { tap: 0.5, spreadFrom: 1.1, spreadTo: 3.7, complete: 4.1, end: 6.4, radius: 1.45 };
 export const NANO_OFF = { from: 0.4, to: 2.6, end: 3.6 };
+/** The mid-air catches: shorter, everything happening while he falls in slow motion. */
+export const IRON_CATCH = { lockAt: (g: number) => 1.05 + 0.3 * g, complete: 2.95, end: 4.1 };
+export const NANO_CATCH = { tap: 0.15, spreadFrom: 0.45, spreadTo: 1.7, complete: 1.95, end: 2.55, radius: 1.45 };
+/** The nanotech timings for the running kind. */
+export const nanoTimes = () => (seq.kind === "nano-catch" ? NANO_CATCH : NANO);
+export const isCatch = (k: SeqKind) => k === "iron-catch" || k === "nano-catch";
 
-export const END: Record<SeqKind, number> = { "iron-on": IRON.end, "iron-off": IRON_OFF.end, "nano-on": NANO.end, "nano-off": NANO_OFF.end, "iron-dock": DOCK.end };
+export const END: Record<SeqKind, number> = { "iron-on": IRON.end, "iron-off": IRON_OFF.end, "nano-on": NANO.end, "nano-off": NANO_OFF.end, "iron-dock": DOCK.end, "iron-catch": IRON_CATCH.end, "nano-catch": NANO_CATCH.end };
 /** When the hero swaps: on completion for suit-ups, at once for suit-offs (the armour pieces
  *  then cover Kamalan, revealed band by band as they come away). */
-const SWAP: Record<SeqKind, number> = { "iron-on": IRON.complete, "iron-off": 0, "nano-on": NANO.complete, "nano-off": 0, "iron-dock": 0 };
-const SWAP_TO: Record<SeqKind, HeroId> = { "iron-on": "ironman", "iron-off": "human", "nano-on": "spiderman", "nano-off": "human", "iron-dock": "human" };
+const SWAP: Record<SeqKind, number> = { "iron-on": IRON.complete, "iron-off": 0, "nano-on": NANO.complete, "nano-off": 0, "iron-dock": 0, "iron-catch": IRON_CATCH.complete, "nano-catch": NANO_CATCH.complete };
+const SWAP_TO: Record<SeqKind, HeroId> = { "iron-on": "ironman", "iron-off": "human", "nano-on": "spiderman", "nano-off": "human", "iron-dock": "human", "iron-catch": "ironman", "nano-catch": "spiderman" };
 
 /** Beat start times; the HUD shows the beat's message (see SuitupHud). */
 export const BEATS: Record<SeqKind, number[]> = {
@@ -51,6 +62,8 @@ export const BEATS: Record<SeqKind, number[]> = {
   "nano-on": [0, NANO.spreadFrom, NANO.complete],
   "nano-off": [0, NANO_OFF.to],
   "iron-dock": [0, DOCK.riseFrom, UNITS[0].at - 0.2, 11.2, DOCK.stored + 0.3],
+  "iron-catch": [0, IRON_CATCH.lockAt(0) - 0.15, IRON_CATCH.complete],
+  "nano-catch": [0, NANO_CATCH.spreadFrom, NANO_CATCH.complete],
 };
 
 export const seq = {
@@ -72,6 +85,8 @@ export const seq = {
   dockStart: new Vector3(),
   released: 0,
   dockPhase: 0,
+  /** The catch: his velocity when it started (drift, and the direction he flies or webs off). */
+  catchVel: new Vector3(),
 };
 
 export const seqActive = () => seq.active;
@@ -91,6 +106,8 @@ export function seqTargets(clock: number): BodyTargets {
   if (seq.kind === "iron-dock") return dockPose(clock);
   let k = 0;
   if (seq.kind === "nano-on") k = Math.min(1, Math.max(0, (t - 0.15) / 0.35)) * (1 - Math.min(1, Math.max(0, (t - NANO.spreadFrom - 0.5) / 0.6)));
+  // Mid-fall: the hand slaps the emblem at once.
+  if (seq.kind === "nano-catch") k = Math.min(1, t / 0.15) * (1 - Math.min(1, Math.max(0, (t - NANO_CATCH.spreadFrom - 0.4) / 0.5)));
   if (seq.kind === "nano-off") k = Math.min(1, t / 0.3) * (1 - Math.min(1, Math.max(0, (t - 0.9) / 0.6)));
   return chestTap(clock, k);
 }
@@ -123,6 +140,50 @@ export function dockPose(clock: number): BodyTargets {
   return suitWalk(clock, seq.dockPhase, strideAt(seq.t, seq.dockStart));
 }
 
+/**
+ * Starts a mid-air catch (Kamalan falling). Unlike the other cinematics it runs in the air: the
+ * hero keeps falling, slowed, while the suit goes on.
+ */
+export function startCatch(id: "ironman" | "spiderman"): boolean {
+  if (seq.active) return false;
+  const kind: SeqKind = id === "ironman" ? "iron-catch" : "nano-catch";
+  seq.catchVel.copy(rt.vel);
+  Object.assign(seq, { active: true, kind, t: 0, swapped: false, beat: -1, locked: 0, flash: 0, path: null });
+  useGame.getState().set({ seq: kind, seqBeat: 0, seqLocked: 0, fall: "none", suitUi: "none" });
+  seq.stop?.();
+  seq.stop = kind === "iron-catch" ? suitScore(IRON_CATCH.end - 0.3, IRON_CATCH.complete) : suitScore(NANO_CATCH.end, NANO_CATCH.complete, false);
+  if (kind === "iron-catch") {
+    sfx.whoosh(1.4);
+    useGame.getState().set({ armour: "deployed" });
+  } else sfx.gesture();
+  return true;
+}
+
+/** The catch moves him: a slow-motion fall that never reaches the ground, then the escape. */
+function stepCatch(t: number, dt: number) {
+  const iron = seq.kind === "iron-catch";
+  const complete = iron ? IRON_CATCH.complete : NANO_CATCH.complete;
+  const floor = surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y);
+  const h = rt.pos.y - floor;
+  if (t < complete || !iron) {
+    // Falling, slowed right down; paced so he still has air under him when the suit is on.
+    const room = Math.max(0, h - 2.4);
+    const left = Math.max(0.25, (iron ? complete : NANO_CATCH.end) - t);
+    const vy = -Math.min(5.5, room / left);
+    rt.pos.y = Math.max(floor + 0.05, rt.pos.y + vy * dt);
+    rt.pos.x += seq.catchVel.x * 0.08 * dt;
+    rt.pos.z += seq.catchVel.z * 0.08 * dt;
+  } else {
+    // Thrusters: he pulls out of the fall and climbs away.
+    const u = Math.min(1, (t - complete) / 0.8);
+    const fx = -Math.sin(rt.yaw);
+    const fz = -Math.cos(rt.yaw);
+    rt.pos.x += fx * 10 * u * dt;
+    rt.pos.z += fz * 10 * u * dt;
+    rt.pos.y += (-2 + 12 * u) * dt;
+  }
+}
+
 /** Jumps to the end: the hero is in (or out of) the suit at once. */
 export function skipSeq() {
   if (!seq.active) return;
@@ -133,6 +194,22 @@ export function skipSeq() {
 
 function finish() {
   if (seq.kind === "iron-off" || seq.kind === "iron-dock") useGame.getState().set({ armour: "stored" });
+  if (seq.kind === "iron-catch") {
+    // Out of the catch flying, heading on the way he fell.
+    rt.mode = "fly";
+    rt.grounded = false;
+    rt.vel.set(-Math.sin(rt.yaw) * 14, 9, -Math.cos(rt.yaw) * 14);
+    rescue.easeBack = 1.1;
+  }
+  if (seq.kind === "nano-catch") {
+    // Falling again, suited: a web on the next frame (or a hero landing if there's nothing to hit).
+    rt.mode = "air";
+    rt.grounded = false;
+    rt.jumps = 1;
+    rt.vel.set(seq.catchVel.x * 0.6 - Math.sin(rt.yaw) * 6, -7, seq.catchVel.z * 0.6 - Math.cos(rt.yaw) * 6);
+    rescue.webNext = true;
+    rescue.easeBack = 1.1;
+  }
   seq.active = false;
   seq.path = null;
   // Hand the camera back behind Kamalan.
@@ -148,12 +225,13 @@ export function stepSeq(rawDt: number): boolean {
   const dt = Math.min(rawDt, 0.05) * (seq.kind === "iron-dock" ? dockRate(seq.t) : 1);
   const before = seq.t;
   // Wait at the activation beat until the armour (or the suit) has loaded.
-  const holdAt = seq.kind === "iron-on" ? IRON.separate - 0.2 : seq.kind === "nano-on" ? NANO.spreadFrom : 0;
+  const holdAt = seq.kind === "iron-on" ? IRON.separate - 0.2 : seq.kind === "nano-on" ? NANO.spreadFrom : seq.kind === "iron-catch" ? 0.3 : seq.kind === "nano-catch" ? NANO_CATCH.tap : 0;
   seq.t += dt;
   const ready = seq.kind.startsWith("iron") ? seq.ironReady : seq.nanoReady;
   if (!ready && before <= holdAt && seq.t > holdAt) seq.t = holdAt;
   const t = seq.t;
   rt.vel.set(0, 0, 0);
+  if (isCatch(seq.kind)) stepCatch(t, dt);
   seq.flash = Math.max(0, seq.flash - dt * 2.2);
 
   const beats = BEATS[seq.kind];
@@ -162,7 +240,7 @@ export function stepSeq(rawDt: number): boolean {
   if (beat !== seq.beat) {
     seq.beat = beat;
     useGame.getState().set({ seqBeat: beat });
-    if (beat > 0) (seq.kind === "iron-on" ? hudBlip : titleChime)(beat % 2 === 1);
+    if (beat > 0) (seq.kind === "iron-on" || seq.kind === "iron-catch" ? hudBlip : titleChime)(beat % 2 === 1);
   }
 
   if (seq.kind === "iron-on") {
@@ -177,6 +255,19 @@ export function stepSeq(rawDt: number): boolean {
       }
     }
   }
+  if (seq.kind === "iron-catch") {
+    for (let g = 0; g < 6; g++) {
+      if (before < IRON_CATCH.lockAt(g) && t >= IRON_CATCH.lockAt(g) && t < IRON_CATCH.complete) {
+        seq.locked = g + 1;
+        useGame.getState().set({ seqLocked: g + 1 });
+        armourClank(g === 5 ? 1.3 : 1);
+      }
+    }
+    if (before < IRON_CATCH.complete && t >= IRON_CATCH.complete) sfx.whoosh(1.6);
+  }
+  if (seq.kind === "nano-catch") {
+    if (before < NANO_CATCH.spreadFrom && t >= NANO_CATCH.spreadFrom) nanoFlow(NANO_CATCH.spreadTo - NANO_CATCH.spreadFrom + 0.2);
+  }
   if (seq.kind === "iron-off") {
     for (let g = 5; g >= 0; g--) if (before < IRON_OFF.releaseAt(g) && t >= IRON_OFF.releaseAt(g)) armourClank(0.6);
     if (before < 2.4 && t >= 2.4) sfx.whoosh(1.2);
@@ -190,11 +281,11 @@ export function stepSeq(rawDt: number): boolean {
   if (!seq.swapped && t >= SWAP[seq.kind]) {
     seq.swapped = true;
     useGame.getState().setHero(SWAP_TO[seq.kind]);
-    if (seq.kind === "iron-on" || seq.kind === "nano-on") {
-      seq.flash = seq.kind === "iron-on" ? 1 : 0.55;
+    if (seq.kind === "iron-on" || seq.kind === "nano-on" || isCatch(seq.kind)) {
+      seq.flash = seq.kind === "iron-on" || seq.kind === "iron-catch" ? 1 : 0.55;
       seq.locked = 6;
     }
-    if (seq.kind === "iron-on") useGame.getState().set({ armour: "deployed" });
+    if (seq.kind === "iron-on" || seq.kind === "iron-catch") useGame.getState().set({ armour: "deployed" });
   }
   if (t >= END[seq.kind]) finish();
   return true;
@@ -324,6 +415,50 @@ function dockCamera(t: number, hero: Vector3, fx: number, fz: number): number {
   return 2;
 }
 
+let catchFov = 50;
+
+/**
+ * The catches, filmed like a hero's rescue: a wide low angle as he falls with the pieces (or the
+ * nanites) on the way, a crash-zoom in, an orbit round him as the suit closes, then a low
+ * angle looking up as he escapes.
+ */
+function catchCamera(t: number, hero: Vector3, yaw: number, iron: boolean): number {
+  const complete = iron ? IRON_CATCH.complete : NANO_CATCH.complete;
+  const toTower = Math.atan2(MARK.x - hero.x, MARK.z - hero.z);
+  if (iron && t < 1.0) {
+    // Out in front of him (away from the wall he fell from) and below, looking up past him
+    // towards the tower the armour comes from.
+    const a = yaw + Math.PI + 0.45;
+    const u = ease(t / 1.0);
+    pos.set(hero.x + Math.sin(a) * (9 - u * 3), hero.y - 2.5 + u * 1.2, hero.z + Math.cos(a) * (9 - u * 3));
+    look.set(hero.x + Math.sin(toTower) * 6 * (1 - u), hero.y + 1.6 + 4 * (1 - u), hero.z + Math.cos(toTower) * 6 * (1 - u));
+    catchFov = 62 - u * 18;
+    return t < 0.05 ? 0 : 5;
+  }
+  if (t < complete) {
+    // Round him as it closes, rising from the boots to the head.
+    const from = iron ? 1.0 : 0;
+    const u = clamp01((t - from) / (complete - from));
+    const a = yaw + (iron ? 0.4 : -0.7) + Math.PI * (iron ? 1.6 : 1.1) * ease(u);
+    const r = (iron ? 3.6 : 2.2) - u * 0.6;
+    pos.set(hero.x - Math.sin(a) * r, hero.y + 0.5 + u * 1.1, hero.z - Math.cos(a) * r);
+    look.set(hero.x, hero.y + 0.6 + u * 0.8, hero.z);
+    catchFov = iron ? 48 : 44;
+    return t < from + 0.05 ? 0 : 6;
+  }
+  // The escape, from low and in front.
+  const v = clamp01((t - complete) / 1.0);
+  pos.set(hero.x - Math.sin(yaw) * 5 + Math.cos(yaw) * 1.5, hero.y - 1.2 - v * 1.5, hero.z - Math.cos(yaw) * 5 - Math.sin(yaw) * 1.5);
+  look.set(hero.x, hero.y + 1.1, hero.z);
+  catchFov = 50 + v * 8;
+  return 3;
+}
+
+/** Keeps a catch shot off the street (he can be low by then). */
+function clampCatch() {
+  pos.y = Math.max(pos.y, surfaceBelow(pos.x, pos.z, pos.y + 1.5) + 0.6);
+}
+
 /** Points the camera for the running cinematic. Returns the field of view. */
 export function seqCamera(camera: PerspectiveCamera, dt: number): void {
   const t = seq.t;
@@ -373,6 +508,14 @@ export function seqCamera(camera: PerspectiveCamera, dt: number): void {
       fov = 44;
       rate = 4;
     }
+  } else if (seq.kind === "iron-catch") {
+    rate = catchCamera(t, hero, yaw, true);
+    clampCatch();
+    fov = catchFov;
+  } else if (seq.kind === "nano-catch") {
+    rate = catchCamera(t, hero, yaw, false);
+    clampCatch();
+    fov = catchFov;
   } else if (seq.kind === "iron-dock") {
     rate = dockCamera(t, hero, fx, fz);
     fov = dockFov;

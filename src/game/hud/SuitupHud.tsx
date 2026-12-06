@@ -40,6 +40,16 @@ const MESSAGES: Record<string, Msg[]> = {
     { kicker: "Nanites deploying", title: "SUIT FORMING" },
     { title: "SUIT ONLINE", sub: "Spider-sense calibrated", big: true },
   ],
+  "iron-catch": [
+    { kicker: "Freefall detected · Kamalan", title: "MARK 85 · EMERGENCY DEPLOY" },
+    { kicker: "Mid-air lock sequence", title: "ASSEMBLING" },
+    { title: "GOT YOU", sub: "Thrusters online", big: true },
+  ],
+  "nano-catch": [
+    { kicker: "Freefall", title: "NANOTECH · NOW" },
+    { kicker: "Nanites deploying", title: "SUIT FORMING" },
+    { title: "SUIT ONLINE", sub: "Web out", big: true },
+  ],
   "nano-off": [
     { kicker: "Nanites retracting", title: "SUIT STOWED" },
     { title: "JUST KAMALAN" },
@@ -67,7 +77,7 @@ export function SuitupHud() {
   const msg = MESSAGES[kind][Math.max(0, beat)];
   const iron = kind.startsWith("iron");
   const accent = iron ? IRON_GOLD : NANO_BLUE;
-  const assembling = kind === "iron-on" && beat >= 5;
+  const assembling = (kind === "iron-on" && beat >= 5) || (kind === "iron-catch" && beat >= 1);
   const removing = kind === "iron-dock" && beat >= 2 && beat < 4;
   const done = msg.big;
   return (
@@ -138,7 +148,7 @@ export function SuitupHud() {
       )}
 
       <div ref={flash} aria-hidden className="absolute inset-0 bg-white opacity-0" />
-      <SkipButton label={kind.endsWith("on") ? "Skip suit-up" : "Skip"} onSkip={skipSeq} />
+      <SkipButton label={kind.endsWith("on") || kind.endsWith("catch") ? "Skip suit-up" : "Skip"} onSkip={skipSeq} />
     </div>
   );
 }

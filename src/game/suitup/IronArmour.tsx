@@ -29,7 +29,7 @@ import { mixamoKey } from "../rig/mixamoRig";
 import { rt, useGame } from "../state";
 import { CHAMBER_LABELS, CHAMBERS, DECK_Y, HALL, MARK, MARK_INDEX, PAD_H } from "./bay";
 import { type ArmourPiece, disposePieces, separateArmour } from "./separate";
-import { avatar, dockPose, IRON, IRON_OFF, seq } from "./seq";
+import { avatar, dockPose, IRON, IRON_CATCH, IRON_OFF, seq } from "./seq";
 import { DOCK, groupOffAt, handOff, tipAt, UNITS, unitOf } from "./dock";
 import { gantry } from "./Gantry";
 import { mask, MaskSlot } from "./avatarMask";
@@ -227,6 +227,42 @@ function suitUpPose(l: Live, i: number, t: number): boolean {
   oq.copy(tq);
   return t < IRON.complete + 0.35;
 }
+
+/**
+ * The mid-air catch: every piece is already streaking in from the tower when it starts; each
+ * curves in to a point off his body and snaps onto its bone, boots first, helmet last.
+ */
+function catchPose(l: Live, i: number, t: number): boolean {
+  const g = l.pieces[i].group;
+  const lock = IRON_CATCH.lockAt(g);
+  const snapFrom = lock - 0.38;
+  tm.copy(l.bones[i].matrixWorld);
+  tm.decompose(tp, tq, ts);
+  const dir = l.dir[i].clone().applyAxisAngle(UP, rt.yaw);
+  b.copy(tp).addScaledVector(dir, 2.4).addScaledVector(UP, 1.2 + g * 0.2);
+  spin.setFromAxisAngle(l.axis[i], t * 6);
+  if (t < snapFrom) {
+    // From the tower's side of the sky: spread out, higher for the upper groups.
+    toTower.set(MARK.x - rt.pos.x, 0, MARK.z - rt.pos.z).normalize();
+    a.copy(rt.pos).addScaledVector(toTower, 70 + (i % 5) * 4).addScaledVector(dir, 8).addScaledVector(UP, 26 + g * 3);
+    const u = ease(Math.min(1, t / snapFrom) * 0.85 + 0.15);
+    c1.copy(a).addScaledVector(UP, -6);
+    c2.copy(b).addScaledVector(toTower, 10).addScaledVector(UP, 4);
+    bezier(a, c1, c2, b, u, out);
+    oq.copy(l.home[i].q).multiply(spin);
+    return true;
+  }
+  if (t < lock) {
+    const u = (t - snapFrom) / 0.38;
+    out.lerpVectors(b, tp, easeOut(u));
+    oq.copy(l.home[i].q).multiply(spin).slerp(tq, easeOut(u * 1.15));
+    return true;
+  }
+  out.copy(tp);
+  oq.copy(tq);
+  return t < IRON_CATCH.complete + 0.35;
+}
+const toTower = new Vector3();
 
 /** Where each piece is in the suit-off: detach helmet first, pop off, fly home. */
 function suitOffPose(l: Live, i: number, t: number): boolean {
@@ -448,11 +484,11 @@ function LockRings() {
   const mats = useMemo(() => Array.from({ length: 6 }, ringMat), []);
   useDispose(...mats);
   useFrame(() => {
-    const on = seq.active && seq.kind === "iron-on";
+    const on = seq.active && (seq.kind === "iron-on" || seq.kind === "iron-catch");
     for (let g = 0; g < 6; g++) {
       const r = rings.current[g];
       if (!r) continue;
-      const u = on ? (seq.t - IRON.lockAt(g)) / 0.5 : -1;
+      const u = on ? (seq.t - (seq.kind === "iron-catch" ? IRON_CATCH.lockAt(g) : IRON.lockAt(g))) / 0.5 : -1;
       r.visible = u >= 0 && u < 1;
       if (!r.visible) continue;
       r.position.set(rt.pos.x, rt.pos.y + GROUP_HEIGHT[g], rt.pos.z);
@@ -525,20 +561,21 @@ export function IronArmour() {
   useFrame(({ clock }) => {
     const g = useGame.getState();
     const near = Math.hypot(rt.pos.x - MARK.x, rt.pos.z - MARK.z) < 420;
-    if (!want && (near || g.suitUi === "selector" || g.hero === "ironman" || (seq.active && seq.kind.startsWith("iron")))) setWant(true);
+    if (!want && (near || g.suitUi === "selector" || g.fall === "danger" || g.hero === "ironman" || (seq.active && seq.kind.startsWith("iron")))) setWant(true);
     if (bay.current) bay.current.visible = near || (seq.active && seq.kind.startsWith("iron"));
     if (!live || !holder.current) return;
-    const ironSeq = seq.active && (seq.kind === "iron-on" || seq.kind === "iron-off" || seq.kind === "iron-dock");
+    const ironSeq = seq.active && seq.kind.startsWith("iron");
+    const catching = ironSeq && seq.kind === "iron-catch";
     const t = seq.t;
     // Keep Kamalan inside the armour: hide his body below the highest group that's on.
     if (ironSeq && g.hero === "human") {
       clip.set(avatar.scene, "clip");
       let top = -1;
-      if (seq.kind === "iron-on") top = seq.locked - 1;
+      if (seq.kind === "iron-on" || catching) top = seq.locked - 1;
       else if (seq.kind === "iron-dock") for (let k = 0; k < 6; k++) if (t < groupOffAt(k)) top = k;
       else for (let k = 0; k < 6; k++) if (t < IRON_OFF.releaseAt(k)) top = k;
       const goal = top >= 0 ? CLIP_BANDS[top] : 0;
-      mask.uClipH.value += (goal - mask.uClipH.value) * (goal > mask.uClipH.value ? (seq.kind === "iron-on" ? 0.35 : 1) : 0.12);
+      mask.uClipH.value += (goal - mask.uClipH.value) * (goal > mask.uClipH.value ? (seq.kind === "iron-on" || catching ? 0.35 : 1) : 0.12);
       mask.uClipBase.value = rt.pos.y;
       // Docking is filmed up close: the cut line only glows faintly there.
       mask.uClipGlow.value = seq.kind === "iron-dock" ? 0.12 : 1;
@@ -576,6 +613,7 @@ export function IronArmour() {
     live.pieces.forEach((p, i) => {
       let shown: boolean;
       if (ironSeq && seq.kind === "iron-on") shown = suitUpPose(live, i, t);
+      else if (catching) shown = catchPose(live, i, t);
       else if (docking) shown = dockPieceAt(live, i, t);
       else if (ironSeq) shown = suitOffPose(live, i, t);
       else {
@@ -589,7 +627,7 @@ export function IronArmour() {
       p.object.matrix.compose(out, oq, live.home[i].s);
       p.object.matrixWorldNeedsUpdate = true;
       // Thruster glow on pieces in flight.
-      const flying = ironSeq && (seq.kind === "iron-on" ? t > IRON.launch && t < IRON.lockAt(p.group) - 0.1 : docking ? t > UNITS[live.unit[i]].at + DOCK.draw && t < UNITS[live.unit[i]].at + DOCK.draw + DOCK.flight - 0.2 : t > IRON_OFF.releaseAt(p.group) + 0.3);
+      const flying = ironSeq && (catching ? t < IRON_CATCH.lockAt(p.group) - 0.1 : seq.kind === "iron-on" ? t > IRON.launch && t < IRON.lockAt(p.group) - 0.1 : docking ? t > UNITS[live.unit[i]].at + DOCK.draw && t < UNITS[live.unit[i]].at + DOCK.draw + DOCK.flight - 0.2 : t > IRON_OFF.releaseAt(p.group) + 0.3);
       if (flying && glowing < 40) {
         b.copy(p.centre).applyMatrix4(p.object.matrix);
         pos.setXYZ(glowing++, b.x, b.y, b.z);

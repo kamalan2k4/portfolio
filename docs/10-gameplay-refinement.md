@@ -216,4 +216,14 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
   - Leaving the perch: Spider-Man dives (hold to swing), Iron Man takes off, Kamalan slides off.
   - No more air-walking: stepping off a roof snaps into a fall pose (Kamalan flails; the suited heroes go into a skydive) instead of slowly blending the walk cycle.
   - Regression: signature (perch on the lip 0.14 m, facing out), transform, physics, stability and vitest pass.
+- **G11 Falling rescue and the arrival parachute: done.**
+  - Kamalan off a height (`src/game/suitup/rescue.ts`): his arc is followed forward to where it comes down, so a jump to the next roof doesn't count. If he'd hit faster than 26 m/s (about an 11 m drop), time slows to 0.14 and a **SUIT UP!** prompt appears: 1 / Iron Man, 2 / Spider-Man (buttons on touch), or T for the full selector, which pauses.
+  - Iron Man (`iron-catch`): the Mark 85 pieces streak in from the tower's side of the sky and lock on around him in the air, boots to helmet, with lock rings and diagnostics. He's still falling slowly the whole time, never reaching the ground. Then the thrusters fire and he flies out.
+  - Spider-Man (`nano-catch`): he slaps the emblem mid-fall, the nanotech flows over him, then a web fires at once and he swings away. If nothing is in range, he makes a suited landing.
+  - Shots: a low angle looking up past him towards the tower, a crash-zoom, an orbit as the suit closes, then a low angle on the escape. Time eases back to full speed afterwards.
+  - Landing unsuited from a lethal height is game over: he's face-down on the street, "NO SUIT. NO SECOND CHANCE.", the screen fades, and the game exits after about 4 s.
+  - A suited hero's change requested mid-air still waits for the ground (G6). Only Kamalan falling changes in the air.
+  - The arrival: he drops out of the portal, pulls a parachute at 58 m, and the canopy inflates (nine black and gold cells, lines to the toggles in his hands). He sinks at 8.5 m/s under a slow orbit shot, cuts away at 6.5 m (the canopy drifts off, folding and fading), and the slow motion and three-point landing follow. The parachute is only used in the arrival.
+  - Tests: `scripts/universe-rescue.mjs` (21 checks: danger and slow-mo, the prompt, the Iron Man catch never touching the ground and flying out with 6 groups locked, the nanotech catch ending in a swing, a 6 m drop with no prompt, ignoring the prompt leading to game over and the game exiting); `universe-landing` (the parachute beats and an 8.5 m/s sink).
+  - Updated regression: `universe-transform` (Kamalan mid-air now catches in the air; a suited hero still queues) and `universe-physics` (Kamalan is dropped onto roofs from a survivable 5 m). Signature, swing, stunts, helipad, motion, debug, stability and vitest all pass.
 - Music player: type-to-search (needs `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`), plays, closes, keeps playing. Done.

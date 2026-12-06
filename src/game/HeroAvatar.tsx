@@ -7,13 +7,13 @@ import { toCharacterSpace, type Vec3 } from "./rig/math";
 import { useHeroModel } from "./rig/model";
 import { bodyTargets, type BodyTargets } from "./rig/posing";
 import { aimArm, PERCH_SEAT, type SpiderPoseName, spiderTargets } from "./rig/spiderPoses";
-import { isGroundRoll, rt } from "./state";
+import { isGroundRoll, rt, useGame } from "./state";
 import { humanLayer, ROLL_KIND } from "./human/humanPoses";
 import { rideTargets } from "./rig/ridePose";
 import { cars, isBike } from "./vehicles";
 import { pad } from "./input";
 import { opening } from "./landing";
-import { dropPose, LAND3_DROP, land3Pose } from "./human/scriptedPoses";
+import { chutePose, downPose, dropPose, LAND3_DROP, land3Pose } from "./human/scriptedPoses";
 import { avatar, seq, seqTargets } from "./suitup/seq";
 import { director } from "./stunts/director";
 import { ctl } from "./motion/adapters";
@@ -68,7 +68,9 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     const landW = hero.id !== "human" && rt.mode === "ground" ? Math.min(1, rt.landing * 1.6) : 0;
     // Sitting on a ledge: the pelvis comes down to seat height above the roof.
     const seat = model.feet * model.fit - PERCH_SEAT * (hero.height / 1.8);
-    const sink = opening.pose === "land3" ? LAND3_DROP : rt.mode === "perch" ? seat : landW * LAND3_DROP;
+    // Down after a fatal fall: the pelvis is at the ground, the body flat.
+    const down = hero.id === "human" && useGame.getState().fall === "down";
+    const sink = down ? model.feet * model.fit - 0.14 : opening.pose === "land3" ? LAND3_DROP : rt.mode === "perch" ? seat : landW * LAND3_DROP;
     flight.current.sink = damp(flight.current.sink, sink, sink > flight.current.sink ? 40 : 3.5, Math.min(rawDt, 0.05));
     pivot.current.position.y -= flight.current.sink;
 
@@ -87,13 +89,18 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
 
     const shoulder = rt.pos.y + 1.5;
     avatar.scene = model.scene;
-    if (seq.active) {
+    if (down) {
+      targets = downPose();
+      head = { turn: 1.15, nod: 0.1, tilt: 0 };
+      rate = 26;
+      pitch = Math.PI / 2;
+    } else if (seq.active) {
       // A suit-up or suit-off: stand in the stance the suit is fitted to.
       targets = seqTargets(clock.elapsedTime);
       rate = 7;
     } else if (opening.pose) {
       // The arrival cinematic: feet-first drop, then the superhero landing.
-      targets = opening.pose === "drop" ? dropPose(clock.elapsedTime) : land3Pose();
+      targets = opening.pose === "drop" ? dropPose(clock.elapsedTime) : opening.pose === "chute" ? chutePose(clock.elapsedTime) : land3Pose();
       rate = opening.pose === "land3" ? 40 : 8;
       if (opening.pose === "land3") head = { turn: 0, nod: -0.5 - Math.min(1, Math.max(0, opening.since - 0.9) / 0.8) * 0.45, tilt: 0 };
     } else if (riding && vehicle) {
@@ -209,7 +216,7 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
       else if (rt.stunt.kind === 2) sy = e;
       else sz = e;
     }
-    flight.current.pitch = damp(flight.current.pitch, pitch, 5, dt);
+    flight.current.pitch = down ? pitch : damp(flight.current.pitch, pitch, 5, dt);
     flight.current.roll = damp(flight.current.roll, roll, 4, dt);
     flight.current.lastYaw = rt.yaw;
     tilt.current.rotation.set(flight.current.pitch + sx, sy, flight.current.roll + sz, "YXZ");

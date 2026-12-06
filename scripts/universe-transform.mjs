@@ -1,4 +1,5 @@
-// G6 transformations: a change requested mid-air waits for a safe landing (no abrupt swap),
+// G6 transformations: a suited hero's change requested mid-air waits for a safe landing (no abrupt swap;
+// Kamalan falling is the exception: G11's mid-air catch),
 // then plays its cinematic where he landed; suit to suit chains suit-off into suit-on; Iron Man
 // is guided down to land first; a perched hero stands and changes; picking the current suit
 // cancels; reduced motion keeps the quick change.
@@ -63,18 +64,33 @@ const street = await page.evaluate(() => {
   return null;
 });
 
-// 1. Mid-air request: queued, no swap in the air, then the cinematic where he lands.
-const air = await page.evaluate(async (s) => {
+// 1a. Kamalan falling: the suit goes on in the air (G11), it doesn't wait for the ground.
+const catchAir = await page.evaluate(async (s) => {
   const H = window.__hero;
   const T = window.__t;
   T.place(s.x, 30, s.z, 0, 0, 0);
   await T.wait(100);
   H.suits.chooseSuit("spiderman");
   await T.wait(150);
+  const inAir = { mode: H.rt.mode, seq: H.seq.active, kind: H.seq.kind, y: H.rt.pos.y };
+  await T.until(8000, () => !H.seq.active);
+  return { inAir, hero: H.game.getState().hero, pending: H.game.getState().suitPending };
+}, street);
+check(catchAir.inAir.seq && catchAir.inAir.kind === "nano-catch" && catchAir.inAir.mode === "air" && catchAir.inAir.y > 20, `Kamalan mid-air: the nanotech goes on in the air (${catchAir.inAir.kind}, ${catchAir.inAir.y.toFixed(1)} m up)`);
+check(catchAir.hero === "spiderman" && catchAir.pending === null, "Kamalan mid-air: ends as Spider-Man, nothing queued");
+
+// 1b. A suited hero mid-air: the change is queued, no swap in the air, then the cinematic where he lands.
+const air = await page.evaluate(async (s) => {
+  const H = window.__hero;
+  const T = window.__t;
+  T.place(s.x, 30, s.z, 0, 0, 0);
+  await T.wait(100);
+  H.suits.chooseSuit("human");
+  await T.wait(150);
   const inAir = { mode: H.rt.mode, hero: H.game.getState().hero, seq: H.seq.active, pending: H.game.getState().suitPending };
   let swappedInAir = false;
   await T.until(5000, () => {
-    if (H.rt.mode !== "ground" && (H.game.getState().hero !== "human" || H.seq.active)) swappedInAir = true;
+    if (H.rt.mode !== "ground" && (H.game.getState().hero !== "spiderman" || H.seq.active)) swappedInAir = true;
     return H.seq.active;
   });
   const started = { kind: H.seq.kind, mode: H.rt.mode, pos: H.rt.pos.clone() };
@@ -83,11 +99,15 @@ const air = await page.evaluate(async (s) => {
   const done = await T.finish();
   return { inAir, swappedInAir, started, drift, done, hero: H.game.getState().hero, pending: H.game.getState().suitPending };
 }, street);
-check(air.inAir.mode === "air" && air.inAir.seq === false && air.inAir.hero === "human" && air.inAir.pending === "spiderman", "mid-air: the request is queued (still human, no cinematic in the air)");
-check(!air.swappedInAir, "mid-air: no suit swap before landing");
-check(air.started.kind === "nano-on" && air.started.mode === "ground", `mid-air: the nanotech cinematic starts once he's down (${air.started.kind})`);
-check(Math.abs(air.started.pos.x - street.x) < 1 && Math.abs(air.started.pos.z - street.z) < 1 && air.drift < 0.05, `mid-air: it plays where he landed (drift ${air.drift.toFixed(3)} m)`);
-check(air.done && air.hero === "spiderman" && air.pending === null, "mid-air: he ends as Spider-Man, nothing left queued");
+check(air.inAir.mode === "air" && air.inAir.seq === false && air.inAir.hero === "spiderman" && air.inAir.pending === "human", "suited mid-air: the request is queued (no cinematic in the air)");
+check(!air.swappedInAir, "suited mid-air: no suit swap before landing");
+check(air.started.kind === "nano-off" && air.started.mode === "ground", `suited mid-air: the suit comes off once he's down (${air.started.kind})`);
+check(Math.abs(air.started.pos.x - street.x) < 1 && Math.abs(air.started.pos.z - street.z) < 1 && air.drift < 0.05, `suited mid-air: it plays where he landed (drift ${air.drift.toFixed(3)} m)`);
+check(air.done && air.hero === "human" && air.pending === null, "suited mid-air: he ends as Kamalan, nothing left queued");
+await page.evaluate(async () => {
+  window.__hero.game.getState().set({ hero: "spiderman" });
+  await window.__t.wait(800);
+});
 
 // 2. Suit to suit: Spider-Man → Iron Man chains nano-off, then iron-on, in place.
 const chain = await page.evaluate(async (s) => {
@@ -130,21 +150,23 @@ check(/Landing to change into Kamalan/.test(fly.status), `Iron Man in flight: th
 check(fly.started && fly.kind === "iron-off" && fly.mode === "ground", "Iron Man in flight: the armour comes off once he's landed");
 check(fly.hero === "human", "Iron Man in flight: ends as the human");
 
-// 4. Cancel: choosing the current suit drops a queued change.
+// 4. Cancel: choosing the current suit drops a queued change (Spider-Man in the air).
 const cancel = await page.evaluate(async (s) => {
   const H = window.__hero;
   const T = window.__t;
+  H.game.getState().set({ hero: "spiderman" });
+  await T.wait(800);
   T.place(s.x, 30, s.z, 0, 0, 0);
   await T.wait(100);
   H.suits.chooseSuit("ironman");
   await T.wait(100);
   const queued = H.game.getState().suitPending;
-  H.suits.chooseSuit("human");
+  H.suits.chooseSuit("spiderman");
   await T.until(4000, () => H.rt.mode === "ground");
   await T.wait(800);
   return { queued, pending: H.game.getState().suitPending, seq: H.seq.active, hero: H.game.getState().hero };
 }, street);
-check(cancel.queued === "ironman" && cancel.pending === null && !cancel.seq && cancel.hero === "human", "cancel: picking the current suit drops the queued change");
+check(cancel.queued === "ironman" && cancel.pending === null && !cancel.seq && cancel.hero === "spiderman", "cancel: picking the current suit drops the queued change");
 
 // 5. Perched: he stands off the lip and changes at once.
 const perch = await page.evaluate(async () => {

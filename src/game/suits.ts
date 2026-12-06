@@ -3,7 +3,8 @@ import { sfx } from "@/lib/sound";
 import type { HeroId } from "./heroes";
 import { rt, useGame } from "./state";
 import { director } from "./stunts/director";
-import { seq, type SeqKind, startSeq } from "./suitup/seq";
+import { seq, type SeqKind, startCatch, startSeq } from "./suitup/seq";
+import { canCatch } from "./suitup/rescue";
 import { onHelipad } from "./suitup/dock";
 
 /**
@@ -97,6 +98,12 @@ export function chooseSuit(id: HeroId) {
     setPending(null);
     quickChange(id);
     return;
+  }
+  // Falling: the suit goes on in mid-air and saves him, rather than waiting for the ground.
+  if (id !== "human" && canCatch(g.hero) && !seq.active && !suitSwap.active) {
+    transform.pending = transform.chain = null;
+    setPending(null);
+    if (startCatch(id)) return;
   }
   transform.pending = id;
   transform.chain = null;

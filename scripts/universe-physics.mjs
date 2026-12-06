@@ -39,8 +39,9 @@ async function dropOn(hero, roof, label, dir = "north") {
       H.game.getState().set({ hero });
       const cx = (roof.minX + roof.maxX) / 2;
       const cz = (roof.minZ + roof.maxZ) / 2;
-      H.rt.pos.set(cx, roof.top + 25, cz);
-      H.rt.vel.set(0, -10, 0);
+      // Kamalan unsuited doesn't survive a big drop (G11), so he's dropped from a safe height.
+      H.rt.pos.set(cx, roof.top + (hero === "human" ? 5 : 25), cz);
+      H.rt.vel.set(0, hero === "human" ? -2 : -10, 0);
       H.rt.mode = hero === "ironman" ? "fly" : "air";
       H.rt.grounded = false;
       H.rt.camYaw = dir === "south" ? Math.PI : 0;

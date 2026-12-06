@@ -29,7 +29,10 @@ type GameState = {
   /** The suit highlighted in the selector (projected as a hologram). */
   suitFocus: HeroId;
   /** A suit-up / suit-off cinematic is playing, its beat (message) and armour groups locked. */
-  seq: "iron-on" | "iron-off" | "nano-on" | "nano-off" | "iron-dock" | null;
+  seq: "iron-on" | "iron-off" | "nano-on" | "nano-off" | "iron-dock" | "iron-catch" | "nano-catch" | null;
+  /** Kamalan's fall off a height: "danger" = time slows and the suit-up prompt shows;
+   *  "down" = he hit the ground unsuited (game over, then the game exits). */
+  fall: "none" | "danger" | "down";
   /** Armour registry: where the Mark 85 is (stored in chamber 03, worn, or on its way back). */
   armour: "stored" | "deployed" | "returning";
   /** Helipad docking countdown (s left; 0 = none) — jump to cancel and keep flying. */
@@ -59,6 +62,7 @@ export const useGame = create<GameState>()((set) => ({
   suitUi: "none",
   suitFocus: "ironman",
   seq: null,
+  fall: "none",
   armour: "stored",
   dockIn: 0,
   suitPending: null,

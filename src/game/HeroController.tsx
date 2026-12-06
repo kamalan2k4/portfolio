@@ -17,6 +17,9 @@ import { destinations } from "@/content/destinations";
 import { landingCamera, stepLanding } from "./landing";
 import { reducedMotion as suitMotion, stepSuitSwap, stepTransform, suitSwap, transform } from "./suits";
 import { seq, seqCamera, startSeq, stepSeq } from "./suitup/seq";
+import { enterDanger, fallTimeScale, goDown, impactSpeed, inDanger, LETHAL, rescue } from "./suitup/rescue";
+import { HEROES } from "./heroes";
+import { loadGltf } from "./rig/model";
 import { onHelipad, PAD } from "./suitup/dock";
 import { cancelShot, director, directorCamera, requestShot, stepDirector, stuntHooks } from "./stunts/director";
 import { ctl, updateControls } from "./motion/adapters";
@@ -203,6 +206,16 @@ function shootWeb(): boolean {
 
 function land(impact: number, hero?: HeroId) {
   const wasFlying = rt.mode === "fly";
+  // Kamalan, unsuited, from a height he can't survive: the end of the game.
+  if (hero === "human" && impact > LETHAL && rt.mode !== "drive" && useGame.getState().phase === "play" && !seq.active) {
+    rt.grounded = true;
+    rt.jumps = 0;
+    rt.mode = "ground";
+    rt.landing = 0;
+    explode(v1.copy(rt.pos).setY(rt.pos.y + 0.1), 0.3);
+    goDown();
+    return;
+  }
   rt.grounded = true;
   rt.jumps = 0;
   if (rt.mode !== "drive") rt.mode = "ground";
@@ -447,7 +460,7 @@ function swingStep(dt: number) {
   if (rt.anchor.y - rt.ropeLength < ground + 2) rt.ropeLength = Math.max(6, rt.ropeLength - 9 * dt);
   // Let go (button released) or the rope went slack over the top: momentum carries on.
   // The release cinematic's mid-air web holds until the shot hands control back.
-  const held = pad.jumpHeld || director.active === "swing-release";
+  const held = pad.jumpHeld || director.active === "swing-release" || rt.clock < rescue.holdUntil;
   if (!held || rt.pos.y > rt.anchor.y - 1) releaseWeb();
 }
 
@@ -967,7 +980,7 @@ export function HeroController() {
     const game = useGame.getState();
     const camera = state.camera as PerspectiveCamera;
     stepSeq(rawDt);
-    const playing = game.phase === "play" && game.suitUi === "none" && !suitSwap.active && !seq.active && useWorld.getState().overlay === "none";
+    const playing = game.phase === "play" && game.suitUi === "none" && !suitSwap.active && !seq.active && game.fall !== "down" && useWorld.getState().overlay === "none";
     stepSuitSwap(Math.min(rawDt, 0.05));
     if (takeTap("slowmo")) {
       game.toggleSlowmo();
@@ -978,7 +991,10 @@ export function HeroController() {
     if (director.active && (game.phase !== "play" || seq.active || suitSwap.active || rt.mode === "drive" || game.suitUi === "selector")) cancelShot();
     const shotScale = stepDirector(rawDt);
     const arriving = game.phase === "landing";
+    // A fall Kamalan won't survive slows the world right down while he suits up.
+    const fallScale = fallTimeScale(rawDt);
     if (shotScale !== null) rt.timeScale = shotScale;
+    else if (fallScale !== null) rt.timeScale += (fallScale - rt.timeScale) * Math.min(1, rawDt * 12);
     else rt.timeScale += ((game.slowmo ? 0.28 : 1) - rt.timeScale) * Math.min(1, rawDt * 8);
     // The arrival drives the hero and the clock itself.
     // Physics is fixed-step and sub-stepped, so a slow frame (down to 10 fps) can be caught up in
@@ -1077,6 +1093,21 @@ export function HeroController() {
         steps++;
       }
       diag.steps = steps;
+      // Falling off a height as Kamalan: slow time and offer the suit-up (once per fall).
+      // (Read fresh: a landing this frame may have just put him down.)
+      const fall = useGame.getState().fall;
+      if (fall === "none" && !seq.active && inDanger(hero)) {
+        if (director.active) cancelShot();
+        enterDanger();
+        // Have both suits ready to go on in the air.
+        void loadGltf(HEROES.spiderman.model).catch(() => {});
+      } else if (fall === "danger" && (hero !== "human" || rt.mode !== "air" || impactSpeed() < LETHAL - 2)) game.set({ fall: "none" });
+      // Out of the nanotech catch: fire the web at once (held for a moment, then it's his).
+      if (rescue.webNext) {
+        rescue.webNext = false;
+        rt.webCool = 0;
+        if (hero === "spiderman" && rt.mode === "air" && shootWeb()) rescue.holdUntil = rt.clock + 1.1;
+      }
       if (hero === "ironman") ironShots(rawDt);
       stepTransform();
       stepHelipad(rawDt, hero);
