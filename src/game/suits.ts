@@ -4,6 +4,7 @@ import type { HeroId } from "./heroes";
 import { rt, useGame } from "./state";
 import { director } from "./stunts/director";
 import { seq, type SeqKind, startSeq } from "./suitup/seq";
+import { onHelipad } from "./suitup/dock";
 
 /**
  * Identity: the human is the default protagonist; suits are put on (and taken off) from the
@@ -122,7 +123,8 @@ export function tryStartTransform(): boolean {
   const from = useGame.getState().hero;
   let kind: SeqKind | null;
   if (from === "human") kind = onKind(id);
-  else if (id === "human") kind = offKind(from);
+  // On the Stark Tower helipad the armour comes off in the gantry instead of flying home.
+  else if (id === "human") kind = from === "ironman" && onHelipad(rt.pos.x, rt.pos.y, rt.pos.z) ? "iron-dock" : offKind(from);
   else {
     // Suit to suit: take this one off, then put the next one on.
     kind = offKind(from);

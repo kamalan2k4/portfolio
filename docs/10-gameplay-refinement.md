@@ -110,4 +110,23 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
     - Iron Man in flight to human: guided down with the HUD line, iron-off on the ground.
     - Cancel, the perch case, and the reduced-motion quick change.
     - The test skips through each cinematic once its start, kind and position are checked. The cinematics themselves are unchanged.
+- **G7 Stark Tower helipad: done.**
+  - Zone: landing Iron Man on the pad (`src/game/suitup/dock.ts`, radius 6.2 m on the deck's south-east edge) starts a 2.5 s countdown. The HUD shows "Stark helipad · armour removal in N · Space to keep flying". Taking off or leaving the pad cancels it, and it won't fire again until he has been more than 2 m clear of the pad. Reduced motion skips it.
+  - The docking (`iron-dock`, 16.6 s):
+    - The bay recognises the suit.
+    - An extraction gantry (a steel ring with a light strip, `Gantry.tsx`) rises out of a slot in the pad and unfolds nine two-segment IK robotic arms, with two holographic diagnostic panels behind it.
+    - He walks through the ring with a heavy armoured gait (`suitWalk`). Each arm reaches its unit, its gripper closes, and the unit is released and drawn out to the ring. It is then flown home on a curve into chamber 03, which opens for the pieces and closes behind the last.
+    - Release order: helmet (5.4 s), right/left arm, torso, waist, legs, boots (10.3 s). The armour and the arms share one tip function, so a held piece stays in its gripper.
+    - His body is revealed band by band as each group comes off. The lock-on glow is soft here (`uClipGlow`).
+  - Slow motion on the helmet locks and the chest coming away. Eight camera beats: establishing, gantry side-on, arms, helmet close-up, chest, orbit, reveal, and a final shot of the Mark 85 reassembled in its chamber.
+  - Armour registry (`armour` in state: stored / deployed / returning). Suit-up marks it deployed, suit-off and docking mark it returning, and storage marks it stored. The bay label follows it.
+  - He ends as Kamalan, standing on the helipad and playable.
+  - Test: `scripts/universe-helipad.mjs`, 13/13 pass:
+    - countdown, cancel by take-off, and no repeat while he's still on the pad
+    - the full 16.6 s docking played unskipped, with the release order and the gripper holding each piece
+    - registry transitions, ending human on the pad, and control returning
+  - Regression: transform, stability, physics, swing, signature and stunts all pass, and vitest passes (22). `scripts/universe-suits.mjs` dated from milestone 4 and waited 10 s for a swap that the later suit-up cinematic makes at 15 s. It now checks that the cinematic starts, then skips it, and it passes.
+  - Known limits:
+    - The walk stays on the pad. There are no stairs down into the tower, so he finishes on the helipad.
+    - In the helmet close-up, the helmet's inner collar geometry reads as overexposed bright-yellow slabs under the lifted helmet.
 - Music player: type-to-search (needs `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`), plays, closes, keeps playing. Done.

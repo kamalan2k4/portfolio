@@ -14,6 +14,8 @@ export const mask = {
   /** World height of the feet and the clip line above them. */
   uClipBase: { value: 0 },
   uClipH: { value: 0 },
+  /** Strength of the warm glow along the clip line (the suit-up's lock-on; soft when docking). */
+  uClipGlow: { value: 1 },
 };
 
 export type MaskMode = "suit" | "skin" | "clip";
@@ -43,7 +45,7 @@ const GLOW: Record<MaskMode, string> = {
   float nanoRim = smoothstep(-0.07, 0.012, nanoEdge);
   gl_FragColor.rgb += vec3(0.35, 0.7, 1.0) * nanoRim * 1.8;`,
   clip: `
-  gl_FragColor.rgb += vec3(1.0, 0.75, 0.3) * smoothstep(0.05, 0.0, clipEdge) * step(0.001, uClipH) * 2.0;`,
+  gl_FragColor.rgb += vec3(1.0, 0.75, 0.3) * smoothstep(0.05, 0.0, clipEdge) * step(0.001, uClipH) * 2.0 * uClipGlow;`,
 };
 
 function patch(m: Material, mode: MaskMode): Material {
@@ -51,7 +53,7 @@ function patch(m: Material, mode: MaskMode): Material {
   c.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, mask);
     shader.vertexShader = `varying vec3 vMaskPos;\n${shader.vertexShader}`.replace("#include <project_vertex>", "#include <project_vertex>\n  vMaskPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    shader.fragmentShader = `uniform vec3 uNanoC;\nuniform float uNanoR;\nuniform float uNanoT;\nuniform float uClipBase;\nuniform float uClipH;\nvarying vec3 vMaskPos;\n${shader.fragmentShader}`
+    shader.fragmentShader = `uniform vec3 uNanoC;\nuniform float uNanoR;\nuniform float uNanoT;\nuniform float uClipBase;\nuniform float uClipH;\nuniform float uClipGlow;\nvarying vec3 vMaskPos;\n${shader.fragmentShader}`
       .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>${DISCARD[mode]}`)
       .replace("#include <dithering_fragment>", `#include <dithering_fragment>${GLOW[mode]}`);
   };

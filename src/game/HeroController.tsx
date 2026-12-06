@@ -16,7 +16,8 @@ import { cars, heading, hitCars, hitCarsAlong, isBike, nearestCar, park, stepCar
 import { destinations } from "@/content/destinations";
 import { landingCamera, stepLanding } from "./landing";
 import { reducedMotion as suitMotion, stepSuitSwap, stepTransform, suitSwap, transform } from "./suits";
-import { seq, seqCamera, stepSeq } from "./suitup/seq";
+import { seq, seqCamera, startSeq, stepSeq } from "./suitup/seq";
+import { onHelipad, PAD } from "./suitup/dock";
 import { cancelShot, director, directorCamera, requestShot, stepDirector, stuntHooks } from "./stunts/director";
 
 const UP = new Vector3(0, 1, 0);
@@ -499,6 +500,34 @@ function flyStep(dt: number) {
   if (pad.down && rt.pos.y - surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y) < 0.4) land(Math.max(-rt.vel.y, rt.vel.length() * 0.6), "ironman");
 }
 
+/**
+ * Helipad docking: Iron Man standing on the Stark Tower helipad after a landing starts a short
+ * countdown, then the dismantling sequence. Taking off (jump) cancels it, and it won't offer
+ * again until he has left the pad.
+ */
+const DOCK_DELAY = 2.5;
+const dockWatch = { t: 0, suppressed: false };
+function stepHelipad(rawDt: number, hero: HeroId) {
+  const g = useGame.getState();
+  const here = onHelipad(rt.pos.x, rt.pos.y, rt.pos.z);
+  if (!here && Math.hypot(rt.pos.x - PAD.x, rt.pos.z - PAD.z) > PAD.r + 2) dockWatch.suppressed = false;
+  const ready = hero === "ironman" && here && rt.mode === "ground" && rt.grounded && rt.landing <= 0.3 && !seq.active && !suitSwap.active && !director.active && !suitMotion.on && g.suitUi === "none" && !transform.pending;
+  if (dockWatch.t > 0 && (rt.mode === "fly" || !here || hero !== "ironman")) {
+    // Took off (or left): cancelled; don't offer again until he's off the pad.
+    dockWatch.t = 0;
+    dockWatch.suppressed = true;
+  } else if (ready && !dockWatch.suppressed) {
+    dockWatch.t += rawDt;
+    if (dockWatch.t >= DOCK_DELAY) {
+      dockWatch.t = 0;
+      dockWatch.suppressed = true;
+      startSeq("iron-dock");
+    }
+  } else if (!ready) dockWatch.t = 0;
+  const left = dockWatch.t > 0 ? Math.ceil(DOCK_DELAY - dockWatch.t) : 0;
+  if (left !== g.dockIn) g.set({ dockIn: left });
+}
+
 /** Iron Man's in-play shots, checked once a frame. */
 const ironWatch = { sprint: false, heading: 0, turnFor: 0 };
 function ironShots(rawDt: number) {
@@ -921,6 +950,7 @@ export function HeroController() {
       }
       if (hero === "ironman") ironShots(rawDt);
       stepTransform();
+      stepHelipad(rawDt, hero);
       // A perchable edge: Spider-Man standing still (or strolling) near a high roof's lip.
       edge.scan -= rawDt;
       if (edge.scan <= 0) {
@@ -996,6 +1026,11 @@ export function HeroController() {
     }
     if (nearby !== game.nearby) game.set({ nearby });
     if (rt.mode !== game.mode) game.set({ mode: rt.mode });
+    // Armour registry follows the hero outside the cinematics (quick changes, dev switches).
+    if (!seq.active) {
+      const want = hero === "ironman" ? "deployed" : "stored";
+      if (game.armour !== want) game.set({ armour: want });
+    }
 
     // --- cinematic camera ---
     updateCamera(camera, rawDt, game.phase, hero, game.suitUi === "selector");

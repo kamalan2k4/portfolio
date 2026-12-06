@@ -75,6 +75,25 @@ export function suitStance(t = 0): BodyTargets {
   return { leftArm: arm, rightArm: mirrorArm(arm), leftLeg: leg, rightLeg: mirrorLeg(leg), lean: 0, hands: { left: OPEN, right: OPEN } };
 }
 
+/**
+ * The suit stance, walking: arms held out from the body (so the armour pieces stay clear of
+ * it), legs striding. `phase` advances with distance walked; `stride` 0..1 blends the step in.
+ */
+export function suitWalk(t: number, phase: number, stride: number): BodyTargets {
+  const s = suitStance(t);
+  if (stride <= 0) return s;
+  const step = (p: number): LegTarget => {
+    const sw = Math.sin(p) * 0.42 * stride;
+    const lift = Math.max(0, Math.cos(p)) * 0.5 * stride;
+    const thigh = normalize([0.1, -Math.cos(sw), Math.sin(sw)]);
+    const shin = normalize([0.08, -Math.cos(sw - lift), Math.sin(sw - lift)]);
+    return { thigh, shin, toe: normalize([0.1, -0.3 - lift * 0.4, 0.95]) };
+  };
+  s.leftLeg = step(phase * Math.PI * 2);
+  s.rightLeg = mirrorLeg(step(phase * Math.PI * 2 + Math.PI));
+  return s;
+}
+
 const mix = (a: Vec3, b: Vec3, k: number): Vec3 => normalize([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]);
 
 /** The suit stance with the right hand pressed flat on the chest emblem, blended in by `k` (0..1). */

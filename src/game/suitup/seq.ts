@@ -1,11 +1,12 @@
 import { CatmullRomCurve3, type Object3D, type PerspectiveCamera, Vector3 } from "three";
-import { chestTap } from "../human/scriptedPoses";
+import { chestTap, suitWalk } from "../human/scriptedPoses";
 import type { BodyTargets } from "../rig/posing";
 import { armourClank, hudBlip, nanoFlow, suitScore, titleChime } from "@/lib/music";
 import { sfx } from "@/lib/sound";
 import type { HeroId } from "../heroes";
 import { rt, useGame } from "../state";
 import { BAY_VIEW, DECK_Y, MARK } from "./bay";
+import { DOCK, dockRate, PAD, RING, strideAt, UNITS, walkAt, WALK } from "./dock";
 
 /**
  * The suit-up and suit-off cinematics, as one timeline per kind:
@@ -14,9 +15,11 @@ import { BAY_VIEW, DECK_Y, MARK } from "./bay";
  *  - iron-off: the pieces detach helmet first and fly home to the bay.
  *  - nano-on:  a tap on the chest emblem; the nanotech suit flows out over the body.
  *  - nano-off: the suit flows back into the emblem.
+ *  - iron-dock: on the Stark Tower helipad, a gantry rises and its arms take the armour off
+ *              piece by piece as he walks through it; the pieces return to chamber 03.
  * Times are real seconds. Everything is skippable (Esc / Skip).
  */
-export type SeqKind = "iron-on" | "iron-off" | "nano-on" | "nano-off";
+export type SeqKind = "iron-on" | "iron-off" | "nano-on" | "nano-off" | "iron-dock";
 
 export const IRON = {
   idConfirmed: 1.8,
@@ -35,10 +38,11 @@ export const IRON_OFF = { releaseAt: (g: number) => 0.8 + 0.42 * (5 - g), end: 5
 export const NANO = { tap: 0.5, spreadFrom: 1.1, spreadTo: 3.7, complete: 4.1, end: 6.4, radius: 1.45 };
 export const NANO_OFF = { from: 0.4, to: 2.6, end: 3.6 };
 
-const END: Record<SeqKind, number> = { "iron-on": IRON.end, "iron-off": IRON_OFF.end, "nano-on": NANO.end, "nano-off": NANO_OFF.end };
-/** When the hero swaps: on completion for suit-ups, at once for suit-offs. */
-const SWAP: Record<SeqKind, number> = { "iron-on": IRON.complete, "iron-off": 0, "nano-on": NANO.complete, "nano-off": 0 };
-const SWAP_TO: Record<SeqKind, HeroId> = { "iron-on": "ironman", "iron-off": "human", "nano-on": "spiderman", "nano-off": "human" };
+export const END: Record<SeqKind, number> = { "iron-on": IRON.end, "iron-off": IRON_OFF.end, "nano-on": NANO.end, "nano-off": NANO_OFF.end, "iron-dock": DOCK.end };
+/** When the hero swaps: on completion for suit-ups, at once for suit-offs (the armour pieces
+ *  then cover Kamalan, revealed band by band as they come away). */
+const SWAP: Record<SeqKind, number> = { "iron-on": IRON.complete, "iron-off": 0, "nano-on": NANO.complete, "nano-off": 0, "iron-dock": 0 };
+const SWAP_TO: Record<SeqKind, HeroId> = { "iron-on": "ironman", "iron-off": "human", "nano-on": "spiderman", "nano-off": "human", "iron-dock": "human" };
 
 /** Beat start times; the HUD shows the beat's message (see SuitupHud). */
 export const BEATS: Record<SeqKind, number[]> = {
@@ -46,6 +50,7 @@ export const BEATS: Record<SeqKind, number[]> = {
   "iron-off": [0, 3.6],
   "nano-on": [0, NANO.spreadFrom, NANO.complete],
   "nano-off": [0, NANO_OFF.to],
+  "iron-dock": [0, DOCK.riseFrom, UNITS[0].at - 0.2, 11.2, DOCK.stored + 0.3],
 };
 
 export const seq = {
@@ -63,6 +68,10 @@ export const seq = {
   /** Drone path, built from the camera position on the first frame. */
   path: null as CatmullRomCurve3 | null,
   stop: null as (() => void) | null,
+  /** Docking: where he landed (the walk starts from here) and units released so far. */
+  dockStart: new Vector3(),
+  released: 0,
+  dockPhase: 0,
 };
 
 export const seqActive = () => seq.active;
@@ -79,6 +88,7 @@ export const avatar = { scene: null as Object3D | null };
 /** The pose for everyone in the cinematic: the suit stance (and the emblem tap for the nanotech). */
 export function seqTargets(clock: number): BodyTargets {
   const t = seq.t;
+  if (seq.kind === "iron-dock") return dockPose(clock);
   let k = 0;
   if (seq.kind === "nano-on") k = Math.min(1, Math.max(0, (t - 0.15) / 0.35)) * (1 - Math.min(1, Math.max(0, (t - NANO.spreadFrom - 0.5) / 0.6)));
   if (seq.kind === "nano-off") k = Math.min(1, t / 0.3) * (1 - Math.min(1, Math.max(0, (t - 0.9) / 0.6)));
@@ -95,8 +105,22 @@ export function startSeq(kind: SeqKind): boolean {
   seq.stop?.();
   seq.stop = kind === "iron-on" ? suitScore(IRON.end - 0.6, IRON.complete) : kind === "nano-on" ? suitScore(NANO.end - 0.4, NANO.complete, false) : null;
   if (kind === "nano-off") nanoFlow(NANO_OFF.to - NANO_OFF.from + 0.3, false);
-  if (kind === "iron-off") sfx.gesture();
+  if (kind === "iron-off") {
+    sfx.gesture();
+    useGame.getState().set({ armour: "returning" });
+  }
+  if (kind === "iron-dock") {
+    seq.dockStart.copy(rt.pos);
+    seq.released = 0;
+    seq.stop = suitScore(DOCK.end - 1, DOCK.stored, true);
+    useGame.getState().set({ armour: "returning" });
+  }
   return true;
+}
+
+/** The walking suit stance both Kamalan and the armour's target rig use while docking. */
+export function dockPose(clock: number): BodyTargets {
+  return suitWalk(clock, seq.dockPhase, strideAt(seq.t, seq.dockStart));
 }
 
 /** Jumps to the end: the hero is in (or out of) the suit at once. */
@@ -108,6 +132,7 @@ export function skipSeq() {
 }
 
 function finish() {
+  if (seq.kind === "iron-off" || seq.kind === "iron-dock") useGame.getState().set({ armour: "stored" });
   seq.active = false;
   seq.path = null;
   // Hand the camera back behind Kamalan.
@@ -119,7 +144,8 @@ function finish() {
 /** Advances the cinematic; returns true while it owns the hero and the camera. */
 export function stepSeq(rawDt: number): boolean {
   if (!seq.active) return false;
-  const dt = Math.min(rawDt, 0.05);
+  // The docking lingers (slower time) on its most mechanical moments.
+  const dt = Math.min(rawDt, 0.05) * (seq.kind === "iron-dock" ? dockRate(seq.t) : 1);
   const before = seq.t;
   // Wait at the activation beat until the armour (or the suit) has loaded.
   const holdAt = seq.kind === "iron-on" ? IRON.separate - 0.2 : seq.kind === "nano-on" ? NANO.spreadFrom : 0;
@@ -155,6 +181,7 @@ export function stepSeq(rawDt: number): boolean {
     for (let g = 5; g >= 0; g--) if (before < IRON_OFF.releaseAt(g) && t >= IRON_OFF.releaseAt(g)) armourClank(0.6);
     if (before < 2.4 && t >= 2.4) sfx.whoosh(1.2);
   }
+  if (seq.kind === "iron-dock") stepDock(before, t, dt);
   if (seq.kind === "nano-on") {
     if (before < NANO.tap && t >= NANO.tap) sfx.gesture();
     if (before < NANO.spreadFrom && t >= NANO.spreadFrom) nanoFlow(NANO.spreadTo - NANO.spreadFrom + 0.2);
@@ -167,10 +194,42 @@ export function stepSeq(rawDt: number): boolean {
       seq.flash = seq.kind === "iron-on" ? 1 : 0.55;
       seq.locked = 6;
     }
+    if (seq.kind === "iron-on") useGame.getState().set({ armour: "deployed" });
   }
   if (t >= END[seq.kind]) finish();
   return true;
 }
+
+/** Docking: the walk through the gantry, the lock releases and the storage cues. */
+function stepDock(before: number, t: number, dt: number) {
+  const prev = dockPos.copy(rt.pos);
+  walkAt(t, seq.dockStart, rt.pos);
+  // Face the way he's walking (west, along the path), turning smoothly.
+  const dx = rt.pos.x - prev.x;
+  const dz = rt.pos.z - prev.z;
+  const goal = dx * dx + dz * dz > 1e-8 ? Math.atan2(-dx, -dz) : Math.atan2(-(WALK.to.x - WALK.from.x), -(WALK.to.z - WALK.from.z));
+  rt.yaw += Math.atan2(Math.sin(goal - rt.yaw), Math.cos(goal - rt.yaw)) * Math.min(1, dt * 5);
+  seq.dockPhase += Math.hypot(dx, dz) / 1.25;
+  const cross = (at: number) => before < at && t >= at;
+  if (cross(DOCK.recognised)) hudBlip(true);
+  if (cross(DOCK.riseFrom)) sfx.door();
+  if (cross(DOCK.riseTo)) armourClank(0.5);
+  UNITS.forEach((u, i) => {
+    if (cross(u.at)) {
+      seq.released = i + 1;
+      useGame.getState().set({ seqLocked: i + 1 });
+      armourClank(u.group === 5 || u.group === 3 ? 1.2 : 0.8);
+    }
+  });
+  if (cross(DOCK.tubeUp)) sfx.door();
+  if (cross(DOCK.stored)) {
+    armourClank(1);
+    titleChime();
+    // The registry: the Mark 85 is back in chamber 03, ready to deploy again.
+    useGame.getState().set({ armour: "stored" });
+  }
+}
+const dockPos = new Vector3();
 
 // ---------------------------------------------------------------- camera
 
@@ -188,6 +247,81 @@ function buildPath(from: Vector3) {
   // Short hops (Kamalan is near the tower) don't need the big arc.
   if (hero.distanceTo(bayView) < 60) pts.splice(2, 1);
   return new CatmullRomCurve3(pts, false, "centripetal");
+}
+
+let dockFov = 46;
+const padCentre = new Vector3(PAD.x, PAD.y + 1, PAD.z);
+const ringCentre = new Vector3(RING.x, RING.y, RING.z);
+
+/**
+ * Docking shots (Scene 04), all from the pad's own geometry and the live hero:
+ *  wide establishing → side on the gantry as he approaches → close on the helmet locks (slow)
+ *  → side on the extraction arms → close on the chest coming away (slow) → a controlled orbit
+ *  → close on Kamalan's face → wide final: him standing free, the armour flying into the bay.
+ * Returns the follow rate (0 = cut).
+ */
+function dockCamera(t: number, hero: Vector3, fx: number, fz: number): number {
+  const rx = -fz; // his right (x)
+  const rz = fx;
+  if (t < DOCK.walkFrom) {
+    // Wide establishing shot of the helipad from the south-east, easing in.
+    const u = ease(t / DOCK.walkFrom);
+    pos.set(PAD.x + 11 - u * 2.5, PAD.y + 8 - u * 3, PAD.z + 13 - u * 3);
+    look.copy(padCentre).lerp(ringCentre, u * 0.5);
+    dockFov = 50;
+    return t < 0.05 ? 0 : 2.5;
+  }
+  if (t < 5.0) {
+    // Side on the gantry, him walking into frame.
+    pos.set(RING.x + 1.2, PAD.y + 1.7, RING.z + 5.6);
+    look.set((hero.x + RING.x) / 2, PAD.y + 1.3, RING.z);
+    dockFov = 46;
+    return 3;
+  }
+  if (t < 6.0) {
+    // Close on the helmet's locks releasing.
+    pos.set(hero.x + fx * 1.3 + rx * 0.9, hero.y + 1.85, hero.z + fz * 1.3 + rz * 0.9);
+    look.set(hero.x, hero.y + 1.72, hero.z);
+    dockFov = 38;
+    return 4;
+  }
+  if (t < 7.1) {
+    // Side angle on the extraction arms, from the north.
+    pos.set(RING.x + 2.2, PAD.y + 1.6, RING.z - 4.8);
+    look.set(hero.x, hero.y + 1.3, hero.z);
+    dockFov = 46;
+    return 3;
+  }
+  if (t < 8.0) {
+    // Close, front three-quarter: the chest and back coming away.
+    pos.set(hero.x + fx * 1.9 - rx * 1.1, hero.y + 1.25, hero.z + fz * 1.9 - rz * 1.1);
+    look.set(hero.x, hero.y + 1.2, hero.z);
+    dockFov = 40;
+    return 4;
+  }
+  if (t < 10.5) {
+    // A controlled orbit round him as the waist, legs and boots come off.
+    const u = ease((t - 8) / 2.5);
+    const a0 = Math.atan2(fx, fz);
+    const a = a0 + 0.9 - u * 2.2;
+    pos.set(hero.x + Math.sin(a) * 3.4, hero.y + 1.25 - u * 0.4, hero.z + Math.cos(a) * 3.4);
+    look.set(hero.x, hero.y + 1.0 - u * 0.3, hero.z);
+    dockFov = 46;
+    return 3;
+  }
+  if (t < 12.0) {
+    // Close on Kamalan, revealed.
+    pos.set(hero.x + fx * 1.25 + rx * 0.25, hero.y + 1.68, hero.z + fz * 1.25 + rz * 0.25);
+    look.set(hero.x, hero.y + 1.6, hero.z);
+    dockFov = 36;
+    return 3;
+  }
+  // Final: him standing free on the pad, the armour flying into the bay behind.
+  const u = ease((t - 12) / 2.5);
+  pos.set(hero.x + 3.4 + u * 1.2, hero.y + 2.0 + u * 0.8, hero.z + 6.4 + u * 1.5);
+  look.set(hero.x - 2.2 - u * 3.2, hero.y + 1.2, hero.z + 0.3);
+  dockFov = 48;
+  return 2;
 }
 
 /** Points the camera for the running cinematic. Returns the field of view. */
@@ -239,6 +373,9 @@ export function seqCamera(camera: PerspectiveCamera, dt: number): void {
       fov = 44;
       rate = 4;
     }
+  } else if (seq.kind === "iron-dock") {
+    rate = dockCamera(t, hero, fx, fz);
+    fov = dockFov;
   } else if (seq.kind === "iron-off") {
     const u = clamp01(t / IRON_OFF.end);
     const a = yaw + 0.6 - u * 1.2;

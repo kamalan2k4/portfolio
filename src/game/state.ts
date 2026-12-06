@@ -29,7 +29,11 @@ type GameState = {
   /** The suit highlighted in the selector (projected as a hologram). */
   suitFocus: HeroId;
   /** A suit-up / suit-off cinematic is playing, its beat (message) and armour groups locked. */
-  seq: "iron-on" | "iron-off" | "nano-on" | "nano-off" | null;
+  seq: "iron-on" | "iron-off" | "nano-on" | "nano-off" | "iron-dock" | null;
+  /** Armour registry: where the Mark 85 is (stored in chamber 03, worn, or on its way back). */
+  armour: "stored" | "deployed" | "returning";
+  /** Helipad docking countdown (s left; 0 = none) — jump to cancel and keep flying. */
+  dockIn: number;
   /** A suit change waiting for a safe place to stand. */
   suitPending: HeroId | null;
   seqBeat: number;
@@ -55,6 +59,8 @@ export const useGame = create<GameState>()((set) => ({
   suitUi: "none",
   suitFocus: "ironman",
   seq: null,
+  armour: "stored",
+  dockIn: 0,
   suitPending: null,
   seqBeat: -1,
   seqLocked: 0,

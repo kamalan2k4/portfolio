@@ -17,6 +17,7 @@ import DimensionalFall from "@/experience/DimensionalFall";
 import { opening, startLanding } from "./landing";
 import { chooseSuit, offerIdentity, openSuitSelector, reducedMotion as suitMotionPref, resetTransform, suitSwap, transform } from "./suits";
 import { resetSeq, seq, skipSeq } from "./suitup/seq";
+import { PAD, UNITS, WALK } from "./suitup/dock";
 import { director, endShot } from "./stunts/director";
 import { way } from "./Wayfinding";
 
@@ -45,7 +46,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
 
   useEffect(() => {
     // Dev-only inspection hook for automated play tests.
-    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way, director, suits: { chooseSuit, transform, skipSeq, reducedMotion: suitMotionPref, suitSwap }, city: { buildings, supportBelow } };
+    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way, director, suits: { chooseSuit, transform, skipSeq, reducedMotion: suitMotionPref, suitSwap }, dock: { PAD, WALK, UNITS }, city: { buildings, supportBelow } };
     const [x, z] = cityPlacement("arrival").viewpoint;
     // Fresh start on every mount (cold or warm): no stale cinematic, time scale or input.
     resetRuntime(x, z);

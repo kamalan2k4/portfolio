@@ -29,7 +29,9 @@ import { mixamoKey } from "../rig/mixamoRig";
 import { rt, useGame } from "../state";
 import { CHAMBER_LABELS, CHAMBERS, DECK_Y, HALL, MARK, MARK_INDEX, PAD_H } from "./bay";
 import { type ArmourPiece, disposePieces, separateArmour } from "./separate";
-import { avatar, IRON, IRON_OFF, seq } from "./seq";
+import { avatar, dockPose, IRON, IRON_OFF, seq } from "./seq";
+import { DOCK, groupOffAt, handOff, tipAt, UNITS, unitOf } from "./dock";
+import { gantry } from "./Gantry";
 import { mask, MaskSlot } from "./avatarMask";
 
 /**
@@ -70,18 +72,24 @@ type Live = {
   root: Group;
   pivot: Group;
   inner: Group;
+  /** Docking: each piece's unit (one robotic arm each), and its pose when the arm took it. */
+  unit: number[];
+  heldP: Vector3[];
+  heldQ: Quaternion[];
+  snapped: boolean[];
 };
 
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 const easeOut = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
-/** Places the rig like the avatar (feet on the ground at `pos`, facing `yaw`) in the suit stance. */
+/** Places the rig like the avatar (feet on the ground at `pos`, facing `yaw`) in the suit stance
+ *  (or, while docking, the same walking stance Kamalan uses). */
 function poseRig(l: Live, x: number, y: number, z: number, yaw: number, t: number) {
   l.root.position.set(x, y, z);
   l.root.rotation.y = yaw + Math.PI;
   l.root.updateMatrixWorld(true);
-  l.rig.rig.apply(suitStance(t), { turn: 0, nod: 0, tilt: 0 });
+  l.rig.rig.apply(seq.active && seq.kind === "iron-dock" ? dockPose(t) : suitStance(t), { turn: 0, nod: 0, tilt: 0 });
   l.root.updateMatrixWorld(true);
 }
 
@@ -105,7 +113,7 @@ function build(scene: Object3D): Live {
     if ((o as { isBone?: boolean }).isBone && !byKey.has(mixamoKey(o.name))) byKey.set(mixamoKey(o.name), o);
   });
   const bones = pieces.map((p) => byKey.get(mixamoKey(p.bone.name))!);
-  const l: Live = { pieces, bones, home: [], dir: [], axis: [], rig, root, pivot, inner };
+  const l: Live = { pieces, bones, home: [], dir: [], axis: [], rig, root, pivot, inner, unit: [], heldP: [], heldQ: [], snapped: [] };
   // Home: standing in the Mark 85 chamber, facing out of the hall (south, +Z).
   poseRig(l, MARK.x, DECK_Y + PAD_H, MARK.z, Math.PI, 0);
   const m = new Matrix4();
@@ -120,6 +128,13 @@ function build(scene: Object3D): Live {
     d.y *= 0.4;
     l.dir.push(d.lengthSq() > 1e-6 ? d.normalize() : new Vector3(0, 0, 1));
     l.axis.push(new Vector3(Math.sin(i * 2.3), Math.cos(i * 1.7), Math.sin(i * 0.9 + 1)).normalize());
+    // His side of the body: at home he faces +Z, so his right is -X.
+    const side = Math.abs(c.x) < 0.06 ? 0 : -Math.sign(c.x);
+    const u = unitOf(p.group, side);
+    l.unit.push(u >= 0 ? u : unitOf(p.group, 0) >= 0 ? unitOf(p.group, 0) : 0);
+    l.heldP.push(new Vector3());
+    l.heldQ.push(new Quaternion());
+    l.snapped.push(false);
     p.object.matrixAutoUpdate = false;
   });
   return l;
@@ -242,6 +257,51 @@ function suitOffPose(l: Live, i: number, t: number): boolean {
   return true;
 }
 
+/**
+ * Where each piece is while docking: on his body until its unit's arm takes it, then carried in
+ * the gripper out to the ring, then flown into chamber 03 (down through the roof slot) where
+ * it settles into the stored suit.
+ */
+const dockTip = new Vector3();
+const dockHand = new Vector3();
+function dockPieceAt(l: Live, i: number, t: number): boolean {
+  const ui = l.unit[i];
+  const u = UNITS[ui];
+  const h = l.home[i];
+  tm.copy(l.bones[i].matrixWorld);
+  tm.decompose(tp, tq, ts);
+  if (t < u.at) {
+    l.snapped[i] = false;
+    out.copy(tp);
+    oq.copy(tq);
+    return true;
+  }
+  if (!l.snapped[i]) {
+    // The moment the gripper closes: remember the piece's pose (and the unit's centre).
+    l.snapped[i] = true;
+    l.heldP[i].copy(tp);
+    l.heldQ[i].copy(tq);
+  }
+  const held = gantry.held[ui];
+  const drawEnd = u.at + DOCK.draw;
+  if (t < drawEnd) {
+    tipAt(u, t, gantry.grip[ui], held, dockTip);
+    out.copy(l.heldP[i]).add(dockTip).sub(held);
+    oq.copy(l.heldQ[i]);
+    return true;
+  }
+  // Transport flight to the chamber, then settle into the stored pose.
+  handOff(u, dockHand);
+  a.copy(l.heldP[i]).add(dockHand).sub(held);
+  const k = Math.min(1, (t - drawEnd) / DOCK.flight);
+  const e = ease(k);
+  c1.copy(a).addScaledVector(UP, 4.5);
+  c2.copy(h.p).addScaledVector(UP, 6.5);
+  bezier(a, c1, c2, h.p, e, out);
+  oq.copy(l.heldQ[i]).slerp(h.q, ease(Math.min(1, k * 1.25)));
+  return true;
+}
+
 function labelTexture(text: string, accent: string) {
   const c = document.createElement("canvas");
   c.width = 512;
@@ -286,9 +346,11 @@ function ArmourBay({ deployed }: { deployed: boolean }) {
 
   useFrame(() => {
     const on = seq.active && seq.kind === "iron-on";
+    const docking = seq.active && seq.kind === "iron-dock";
     const t = on ? seq.t : 0;
     // Activation: the Mark 85 chamber glass rises into its cap; gold light floods the bay.
-    const lift = on ? ease((t - IRON.atBay - 0.6) / 1.6) : 0;
+    // Docking: it opens for the returning pieces and closes behind the last one.
+    const lift = on ? ease((t - IRON.atBay - 0.6) / 1.6) : docking ? ease((seq.t - DOCK.tubeUp) / 1.2) * (1 - ease((seq.t - DOCK.stored) / 1.0)) : 0;
     if (tube.current) tube.current.position.y = DECK_Y + PAD_H + 1.3 + lift * 2.35;
     const glow = on ? clamp01((t - IRON.atBay) / 0.8) * (t > IRON.cut + 1 ? 0.4 : 1) : 0;
     if (light.current) light.current.intensity = 2 + glow * 26;
@@ -421,6 +483,7 @@ export function IronArmour() {
   const [live, setLive] = useState<Live | null>(null);
   const hero = useGame((s) => s.hero);
   const seqKind = useGame((s) => s.seq);
+  const armour = useGame((s) => s.armour);
   const bay = useRef<Group>(null);
   const holder = useRef<Group>(null);
   const glows = useRef<Points>(null);
@@ -464,28 +527,55 @@ export function IronArmour() {
     if (!want && (near || g.suitUi === "selector" || g.hero === "ironman" || (seq.active && seq.kind.startsWith("iron")))) setWant(true);
     if (bay.current) bay.current.visible = near || (seq.active && seq.kind.startsWith("iron"));
     if (!live || !holder.current) return;
-    const ironSeq = seq.active && (seq.kind === "iron-on" || seq.kind === "iron-off");
+    const ironSeq = seq.active && (seq.kind === "iron-on" || seq.kind === "iron-off" || seq.kind === "iron-dock");
     const t = seq.t;
     // Keep Kamalan inside the armour: hide his body below the highest group that's on.
     if (ironSeq && g.hero === "human") {
       clip.set(avatar.scene, "clip");
       let top = -1;
       if (seq.kind === "iron-on") top = seq.locked - 1;
+      else if (seq.kind === "iron-dock") for (let k = 0; k < 6; k++) if (t < groupOffAt(k)) top = k;
       else for (let k = 0; k < 6; k++) if (t < IRON_OFF.releaseAt(k)) top = k;
       const goal = top >= 0 ? CLIP_BANDS[top] : 0;
-      mask.uClipH.value += (goal - mask.uClipH.value) * (goal > mask.uClipH.value ? (seq.kind === "iron-off" ? 1 : 0.35) : 0.12);
+      mask.uClipH.value += (goal - mask.uClipH.value) * (goal > mask.uClipH.value ? (seq.kind === "iron-on" ? 0.35 : 1) : 0.12);
       mask.uClipBase.value = rt.pos.y;
+      // Docking is filmed up close: the cut line only glows faintly there.
+      mask.uClipGlow.value = seq.kind === "iron-dock" ? 0.12 : 1;
     } else {
       clip.clear();
-      mask.uClipH.value = seq.kind === "iron-off" && ironSeq ? 2.4 : 0;
+      mask.uClipH.value = (seq.kind === "iron-off" || seq.kind === "iron-dock") && ironSeq ? 2.4 : 0;
     }
     // Pose the target rig at Kamalan whenever the pieces need targets.
-    if (ironSeq && (seq.kind === "iron-off" || t >= IRON.launch)) poseRig(live, rt.pos.x, rt.pos.y, rt.pos.z, rt.yaw, clock.elapsedTime);
+    if (ironSeq && (seq.kind !== "iron-on" || t >= IRON.launch)) poseRig(live, rt.pos.x, rt.pos.y, rt.pos.z, rt.yaw, clock.elapsedTime);
+    // Docking: publish each unit's centre on his body for the arms to reach (and freeze it at
+    // the release for the gripper).
+    const docking = ironSeq && seq.kind === "iron-dock";
+    if (docking) {
+      for (let k = 0; k < UNITS.length; k++) {
+        if (t < UNITS[k].at) gantry.grip[k].set(0, 0, 0);
+      }
+      const counts = UNITS.map(() => 0);
+      live.pieces.forEach((p, i) => {
+        const k = live.unit[i];
+        if (t >= UNITS[k].at) return;
+        tm.copy(live.bones[i].matrixWorld);
+        gantry.grip[k].add(b.copy(p.centre).applyMatrix4(tm));
+        counts[k]++;
+      });
+      UNITS.forEach((u, k) => {
+        if (t < u.at && counts[k] > 0) {
+          gantry.grip[k].divideScalar(counts[k]);
+          gantry.known[k] = true;
+          gantry.held[k].copy(gantry.grip[k]);
+        }
+      });
+    }
     const pos = glowGeo.getAttribute("position") as BufferAttribute;
     let glowing = 0;
     live.pieces.forEach((p, i) => {
       let shown: boolean;
       if (ironSeq && seq.kind === "iron-on") shown = suitUpPose(live, i, t);
+      else if (docking) shown = dockPieceAt(live, i, t);
       else if (ironSeq) shown = suitOffPose(live, i, t);
       else {
         // At rest in the bay, unless the suit is being worn.
@@ -498,7 +588,7 @@ export function IronArmour() {
       p.object.matrix.compose(out, oq, live.home[i].s);
       p.object.matrixWorldNeedsUpdate = true;
       // Thruster glow on pieces in flight.
-      const flying = ironSeq && (seq.kind === "iron-on" ? t > IRON.launch && t < IRON.lockAt(p.group) - 0.1 : t > IRON_OFF.releaseAt(p.group) + 0.3);
+      const flying = ironSeq && (seq.kind === "iron-on" ? t > IRON.launch && t < IRON.lockAt(p.group) - 0.1 : docking ? t > UNITS[live.unit[i]].at + DOCK.draw && t < UNITS[live.unit[i]].at + DOCK.draw + DOCK.flight - 0.2 : t > IRON_OFF.releaseAt(p.group) + 0.3);
       if (flying && glowing < 40) {
         b.copy(p.centre).applyMatrix4(p.object.matrix);
         pos.setXYZ(glowing++, b.x, b.y, b.z);
@@ -512,7 +602,7 @@ export function IronArmour() {
   return (
     <>
       <group ref={bay}>
-        <ArmourBay deployed={hero === "ironman" && seqKind !== "iron-off"} />
+        <ArmourBay deployed={armour === "deployed" || (hero === "ironman" && seqKind !== "iron-off" && seqKind !== "iron-dock")} />
       </group>
       <group ref={holder}>
         {live?.pieces.map((p) => (

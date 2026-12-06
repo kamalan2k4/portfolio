@@ -22,6 +22,7 @@ import { Traffic } from "./Traffic";
 import { SkidMarks } from "./SkidMarks";
 import { LandingFx } from "./LandingFx";
 import { HoloSuit } from "./HoloSuit";
+import { Gantry } from "./suitup/Gantry";
 import { IronArmour } from "./suitup/IronArmour";
 import { NanoSuit } from "./suitup/NanoSuit";
 import { Wayfinding } from "./Wayfinding";
@@ -107,6 +108,7 @@ export default function GameScene({ quality, reducedMotion, paused = false, onRe
         <LandingFx />
         <HoloSuit />
         <IronArmour />
+        <Gantry />
         {(seqKind === "nano-on" || seqKind === "nano-off") && <NanoSuit />}
         <HeroAvatar key={hero.id} hero={hero} />
         <Effects hero={hero.id} />

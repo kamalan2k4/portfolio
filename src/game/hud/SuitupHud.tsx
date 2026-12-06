@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { GROUP_NAMES } from "../suitup/separate";
 import { seq, skipSeq } from "../suitup/seq";
+import { UNITS } from "../suitup/dock";
 import { useGame } from "../state";
 import { SkipButton } from "./GameHud";
 
@@ -26,6 +27,13 @@ const MESSAGES: Record<string, Msg[]> = {
   "iron-off": [
     { kicker: "Armour release", title: "DISENGAGING", sub: "Components returning to Stark Tower" },
     { kicker: "Mark 85", title: "RETURNED TO BAY" },
+  ],
+  "iron-dock": [
+    { kicker: "Stark Tower · helipad", title: "MARK 85 RECOGNISED", sub: "Docking sequence" },
+    { kicker: "Armour bay", title: "EXTRACTION GANTRY ONLINE" },
+    { kicker: "Locks releasing", title: "REMOVING ARMOUR" },
+    { kicker: "Components in transit", title: "RETURNING TO CHAMBER 03" },
+    { title: "MARK 85 STORED", sub: "READY FOR DEPLOYMENT", big: true },
   ],
   "nano-on": [
     { kicker: "Emblem", title: "NANOTECH ACTIVATED" },
@@ -60,6 +68,7 @@ export function SuitupHud() {
   const iron = kind.startsWith("iron");
   const accent = iron ? IRON_GOLD : NANO_BLUE;
   const assembling = kind === "iron-on" && beat >= 5;
+  const removing = kind === "iron-dock" && beat >= 2 && beat < 4;
   const done = msg.big;
   return (
     <div className="pointer-events-none absolute inset-0">
@@ -106,6 +115,25 @@ export function SuitupHud() {
           <li className="mt-2 h-1 overflow-hidden rounded bg-white/10">
             <span className="block h-full transition-all duration-300" style={{ width: `${(locked / 6) * 100}%`, background: accent }} />
           </li>
+        </ul>
+      )}
+
+      {removing && (
+        <ul aria-label="Armour release" className="absolute top-1/2 left-4 w-56 -translate-y-1/2 space-y-1.5 rounded-xl border bg-black/45 p-3 font-mono text-xs backdrop-blur-sm sm:left-8" style={{ borderColor: `${accent}55` }}>
+          <li className="mb-2 text-[10px] tracking-[0.35em] uppercase" style={{ color: `${accent}cc` }}>
+            Release
+          </li>
+          {[5, 4, 3, 2, 1, 0].map((g) => {
+            const units = UNITS.map((u, i) => ({ u, i })).filter(({ u }) => u.group === g);
+            const off = units.every(({ i }) => i < locked);
+            const next = !off && units.some(({ i }) => i === locked);
+            return (
+              <li key={g} className="flex items-center justify-between gap-2 tracking-widest uppercase" style={{ color: off ? accent : next ? "#fff" : "rgba(255,255,255,0.4)" }}>
+                <span>{GROUP_NAMES[g]}</span>
+                <span>{off ? "RELEASED ✓" : next ? "UNLOCKING…" : "—"}</span>
+              </li>
+            );
+          })}
         </ul>
       )}
 

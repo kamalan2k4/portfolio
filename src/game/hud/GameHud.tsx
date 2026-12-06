@@ -155,6 +155,7 @@ function Prompts() {
   const mode = useGame((s) => s.mode);
   const canPerch = useGame((s) => s.canPerch);
   const pending = useGame((s) => s.suitPending);
+  const dockIn = useGame((s) => s.dockIn);
   const seqKind = useGame((s) => s.seq);
   const hero = useGame((s) => s.hero);
   const locked = useGame((s) => s.locked);
@@ -167,6 +168,11 @@ function Prompts() {
         <button type="button" className="pointer-events-auto btn btn-primary" onClick={() => useWorld.getState().openPanel(nearby)}>
           <kbd className="rounded border border-night/30 px-1.5 font-mono text-xs">E</kbd> Open {destinationById(nearby).name}
         </button>
+      )}
+      {dockIn > 0 && !seqKind && (
+        <p role="status" className="rounded-full border border-[#ffd27a]/50 bg-black/70 px-4 py-2 text-[#ffd27a] backdrop-blur-md">
+          Stark helipad · armour removal in {dockIn} · <kbd className="font-mono">Space</kbd> to keep flying
+        </p>
       )}
       {pending && !seqKind && (
         <p role="status" className="rounded-full border border-aqua/40 bg-black/70 px-4 py-2 text-aqua backdrop-blur-md">
