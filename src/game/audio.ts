@@ -44,7 +44,7 @@ export type MixInput = { thrust: number; driving: boolean; bike: boolean; carSpe
 export function updateMix(m: MixInput) {
   const speed = rt.vel.length();
   const height = rt.pos.y;
-  const airborne = rt.mode === "fly" || rt.mode === "swing" || rt.mode === "air" || rt.mode === "zip";
+  const airborne = rt.mode === "fly" || rt.mode === "swing" || rt.mode === "air" || rt.mode === "zip" || rt.mode === "wallrun";
   loops.thrust.update(m.thrust > 0 ? Math.min(1, 0.35 + m.thrust * 0.45) : 0, Math.min(1, speed / 70));
   loops.wind.update(airborne ? Math.min(1, speed / 45 + height / 400) : Math.min(0.3, speed / 60), Math.min(1, speed / 60));
   // City hum fades with altitude; the crowd and the fountain are local.

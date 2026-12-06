@@ -5,7 +5,7 @@ import type { HeroId } from "./heroes";
 
 /** "fall" = the dimensional travel cinematic (its own canvas); "landing" = the arrival over the city. */
 export type Phase = "select" | "intro" | "fall" | "landing" | "play";
-export type Mode = "ground" | "air" | "swing" | "zip" | "wall" | "fly" | "drive";
+export type Mode = "ground" | "air" | "swing" | "zip" | "wall" | "wallrun" | "perch" | "fly" | "drive";
 
 type GameState = {
   hero: HeroId;
@@ -18,6 +18,8 @@ type GameState = {
   mode: Mode;
   nearby: DistrictId | null;
   nearCar: boolean;
+  /** Spider-Man is at a high roof edge he can perch on (E / PERCH). */
+  canPerch: boolean;
   /** Kind of the vehicle nearby (or being driven), for prompts. */
   vehicle: "car" | "bike" | null;
   /** Arrival banner: 0 hidden, 1 "WELCOME TO MY WORLD", 2 with "Explore it your way". */
@@ -45,6 +47,7 @@ export const useGame = create<GameState>()((set) => ({
   mode: "ground",
   nearby: null,
   nearCar: false,
+  canPerch: false,
   vehicle: null,
   welcome: 0,
   suitUi: "none",
@@ -101,6 +104,10 @@ export const rt = {
   releaseE: 0,
   /** Seconds of physics since the current web attached (advanced per fixed step). */
   webT: 0,
+  /** Perch: the outward edge direction and seconds perched. Wall run: seconds on the wall. */
+  perchOut: new Vector3(0, 0, -1),
+  perchT: 0,
+  wallRunT: 0,
 };
 
 export function resetRuntime(x = 0, z = 10) {
@@ -125,4 +132,9 @@ export function resetRuntime(x = 0, z = 10) {
   rt.webFail = 0;
   rt.webShot = 1;
   rt.lookIdle = 0;
+  rt.perchT = 0;
+  rt.wallRunT = 0;
 }
+
+/** A ground roll after a fast, hard landing (stunt kind 0 played on the ground). */
+export const isGroundRoll = () => rt.mode === "ground" && rt.stunt.t < 1 && rt.stunt.kind === 0;

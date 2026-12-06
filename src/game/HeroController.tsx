@@ -208,10 +208,24 @@ function land(impact: number, hero?: HeroId) {
     cinematic(false);
   }
   if (impact > 20) {
-    rt.landing = 1;
     rt.shake = Math.max(rt.shake, Math.min(1, impact / 40));
     if (impact > 32) explode(v1.copy(rt.pos).setY(rt.pos.y + 0.1), 0.35);
   }
+  // Hard landings: fast ones roll out forward and keep running; slow ones plant a three-point
+  // landing and hold it for a beat before he can move.
+  const hs = Math.hypot(rt.vel.x, rt.vel.z);
+  const hard = hero === "human" ? 15 : 20;
+  if (impact > hard && hero !== "ironman") {
+    if (hs > (hero === "human" ? 5 : 10)) {
+      stunt(0, hero === "human" ? 0.7 : 0.55);
+      rt.landing = 0;
+      rt.vel.x *= 0.85;
+      rt.vel.z *= 0.85;
+    } else if (hero === "spiderman") {
+      rt.landing = 1.4;
+      rt.vel.x = rt.vel.z = 0;
+    } else rt.landing = 1;
+  } else if (impact > 20) rt.landing = 1;
 }
 
 /** Ledges up to this height are stepped onto; anything taller is a wall. */
@@ -296,7 +310,18 @@ function subStep(h: number, hero: HeroId) {
     // fairly head-on: brushing a facade at speed slides along it and the swing carries on.
     const hs = Math.hypot(rt.vel.x, rt.vel.z); // along the wall (the into-wall part is gone)
     const headOn = into < 0 && -into > 0.6 * Math.hypot(hs, into);
-    if (hero === "spiderman" && (headOn || hs < 6) && (rt.mode === "air" || rt.mode === "swing" || rt.mode === "zip" || (rt.mode === "ground" && pad.sprint && pad.move.y > 0))) {
+    const sticky = hero === "spiderman" && (rt.mode === "air" || rt.mode === "swing" || rt.mode === "zip" || (rt.mode === "ground" && pad.sprint && pad.move.y > 0));
+    // A glancing hit at speed on a tall wall: run along it.
+    if (sticky && !headOn && hs >= 12 && wallTop(c.nx, c.nz) > rt.pos.y + 3) {
+      rt.mode = "wallrun";
+      rt.grounded = false;
+      rt.wallNormal.set(c.nx, 0, c.nz);
+      rt.wallRunT = 0;
+      rt.vel.y = Math.min(8, Math.max(rt.vel.y, 3));
+      sfx.whoosh(0.6);
+      return;
+    }
+    if (sticky && (headOn || hs < 6)) {
       rt.mode = "wall";
       rt.wallNormal.set(c.nx, 0, c.nz);
       rt.vel.set(0, 0, 0);
@@ -341,6 +366,8 @@ function onFootStep(dt: number, hero: HeroId) {
   const s = STATS[hero];
   const speed = pad.sprint ? s.sprint : s.run;
   const w = wish(speed, v1);
+  // Planted in a hero landing: hold it for a beat before moving off.
+  if (rt.mode === "ground" && rt.landing > 0.55) w.set(0, 0, 0);
   if (rt.mode === "ground") {
     rt.vel.x += (w.x - rt.vel.x) * Math.min(1, 14 * dt);
     rt.vel.z += (w.z - rt.vel.z) * Math.min(1, 14 * dt);
@@ -511,6 +538,141 @@ function zipStep(dt: number) {
   }
 }
 
+/** Height of the building just behind a wall contact (n points out of the wall). */
+const wallTop = (nx: number, nz: number) => surfaceBelow(rt.pos.x - nx * 0.8, rt.pos.z - nz * 0.8, 2000);
+
+/** Wall run: the longest run, and the speed below which he peels off. */
+const WALLRUN_MAX = 1.8;
+const WALLRUN_MIN_SPEED = 7;
+
+/**
+ * Wall run: momentum carries him along the facade under reduced gravity, feet on the wall. He
+ * peels off when the wall ends, when he slows down or after WALLRUN_MAX; jump kicks off it.
+ */
+function wallRunStep(dt: number) {
+  const n = rt.wallNormal;
+  rt.wallRunT += dt;
+  // Along the wall only: drop any part of the velocity into or out of it.
+  const out = rt.vel.x * n.x + rt.vel.z * n.z;
+  rt.vel.x -= n.x * out;
+  rt.vel.z -= n.z * out;
+  let hs = Math.hypot(rt.vel.x, rt.vel.z);
+  // Holding forward keeps the pace up; otherwise friction slows him.
+  const keep = pad.move.y > 0.3 ? 0.04 : 0.35;
+  rt.vel.x *= 1 - keep * dt;
+  rt.vel.z *= 1 - keep * dt;
+  hs = Math.hypot(rt.vel.x, rt.vel.z);
+  // Light gravity at first (he runs a gentle arc), full gravity as the run ends.
+  rt.vel.y -= G * (rt.wallRunT < 1.1 ? 0.22 : 0.7) * dt;
+  faceToward(rt.vel.x, rt.vel.z, 10, dt);
+  rt.pos.addScaledVector(rt.vel, dt);
+  // Stay pressed to the wall; no wall any more means its end or a corner.
+  rt.pos.addScaledVector(n, -0.06);
+  const c = collide(rt.pos.x, rt.pos.y, rt.pos.z, RADIUS, HEIGHT);
+  const floor = surfaceBelow(rt.pos.x, rt.pos.z, rt.pos.y + STEP);
+  if (rt.pos.y <= floor) {
+    rt.pos.y = floor;
+    land(Math.max(0, -rt.vel.y));
+    return;
+  }
+  if (!c.hit) {
+    // Off the end (or over the top): carry the speed into the air with a little hop.
+    rt.pos.addScaledVector(n, 0.06);
+    rt.mode = "air";
+    rt.vel.y = Math.max(rt.vel.y, 3);
+    return;
+  }
+  rt.pos.x = c.x;
+  rt.pos.z = c.z;
+  if (takeTap("jump")) {
+    // Kick off: away from the wall and up, keeping the run's speed.
+    rt.mode = "air";
+    rt.vel.addScaledVector(n, 10);
+    rt.vel.y = 10;
+    stunt(3, 0.7);
+    sfx.whoosh(0.9);
+    rt.webCool = 0.2;
+    return;
+  }
+  if (rt.wallRunT > WALLRUN_MAX || hs < WALLRUN_MIN_SPEED) {
+    // Peel off.
+    rt.mode = "air";
+    rt.vel.addScaledVector(n, 3);
+  }
+}
+
+/** A perchable roof edge near Spider-Man: where to crouch and which way is out. */
+const edge = { ok: false, out: new Vector3(), at: new Vector3(), drop: 0, scan: 0 };
+const PERCH_MIN_DROP = 8;
+
+/** Looks for a drop of PERCH_MIN_DROP or more within 1.4 m of his feet. */
+function findEdge() {
+  const { x, z, y } = rt.pos;
+  let ox = 0;
+  let oz = 0;
+  let hits = 0;
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    const dx = Math.sin(a);
+    const dz = Math.cos(a);
+    for (const r of [0.7, 1.4]) {
+      if (y - surfaceBelow(x + dx * r, z + dz * r, y + 0.3) >= PERCH_MIN_DROP) {
+        ox += dx;
+        oz += dz;
+        hits++;
+        break;
+      }
+    }
+  }
+  if (!hits || hits > 10) return false;
+  const l = Math.hypot(ox, oz);
+  if (l < 1e-3) return false;
+  edge.out.set(ox / l, 0, oz / l);
+  // Walk out to the lip, then stand just short of it (the footprint still on the roof).
+  let t = 0;
+  while (t < 1.6 && surfaceBelow(x + edge.out.x * (t + 0.05), z + edge.out.z * (t + 0.05), y + 0.3) > y - 0.3) t += 0.05;
+  edge.at.set(x + edge.out.x * Math.max(0, t - 0.22), y, z + edge.out.z * Math.max(0, t - 0.22));
+  edge.drop = y - surfaceBelow(x + edge.out.x * (t + 1.5), z + edge.out.z * (t + 1.5), y);
+  return edge.drop >= PERCH_MIN_DROP;
+}
+
+function startPerch() {
+  rt.mode = "perch";
+  rt.grounded = true;
+  rt.vel.set(0, 0, 0);
+  rt.pos.copy(edge.at);
+  rt.perchOut.copy(edge.out);
+  rt.perchT = 0;
+  rt.yaw = Math.atan2(-edge.out.x, -edge.out.z);
+  rt.lookIdle = 9; // let the perch shot frame him until the player looks around
+}
+
+/**
+ * Perched on the edge: crouched, facing out. Jump (or pushing forward) dives off, and holding
+ * jump turns the dive into a swing; pulling back or E stands him up on the roof.
+ */
+function perchStep(dt: number) {
+  rt.perchT += dt;
+  rt.vel.set(0, 0, 0);
+  const o = rt.perchOut;
+  if (takeTap("jump") || (pad.move.y > 0.6 && rt.perchT > 0.6)) {
+    rt.mode = "air";
+    rt.grounded = false;
+    rt.vel.set(o.x * 9, 4.5, o.z * 9);
+    stunt(0, 0.85);
+    sfx.whoosh(1);
+    // Let the dive read before a held jump fires the web.
+    rt.webCool = 0.5;
+    return;
+  }
+  if (pad.move.y < -0.5 && rt.perchT > 0.3) standUp();
+}
+
+function standUp() {
+  rt.mode = "ground";
+  rt.pos.addScaledVector(rt.perchOut, -0.45);
+}
+
 /** Physics rate: every movement mode integrates in steps of this size. */
 const FIXED = 1 / 120;
 
@@ -535,6 +697,12 @@ function physicsStep(h: number, hero: HeroId) {
       break;
     case "wall":
       wallStep(h);
+      break;
+    case "wallrun":
+      wallRunStep(h);
+      break;
+    case "perch":
+      perchStep(h);
       break;
     case "fly":
       flyStep(h);
@@ -715,9 +883,20 @@ export function HeroController() {
         physicsAcc.current -= FIXED;
         physicsStep(FIXED, hero);
       }
+      // A perchable edge: Spider-Man standing still (or strolling) near a high roof's lip.
+      edge.scan -= rawDt;
+      if (edge.scan <= 0) {
+        edge.scan = 0.12;
+        edge.ok = hero === "spiderman" && rt.mode === "ground" && Math.hypot(rt.vel.x, rt.vel.z) < 6 && rt.pos.y > 10 && findEdge();
+      }
+      const canPerch = edge.ok && rt.mode === "ground";
+      if (canPerch !== game.canPerch) game.set({ canPerch });
       if (takeTap("interact")) {
         const n = game.nearby;
+        // A district's door wins; otherwise E perches, or stands him back up.
         if (n) useWorld.getState().openPanel(n);
+        else if (rt.mode === "perch") standUp();
+        else if (canPerch) startPerch();
       }
     } else {
       // Keep taps from piling up while paused.
@@ -859,15 +1038,41 @@ function updateCamera(camera: PerspectiveCamera, dt: number, phase: string, hero
     camera.updateProjectionMatrix();
     return;
   }
+  if (rt.mode === "perch" && rt.lookIdle > 4) {
+    // Perch shot: a low front three-quarter hero shot, then a slow move round behind and above
+    // him to look out over the city. Looking around hands the camera back.
+    const o = rt.perchOut;
+    const k = Math.min(1, Math.max(0, (rt.perchT - 2.2) / 2.6));
+    const e = k * k * (3 - 2 * k);
+    const a = Math.atan2(o.x, o.z) + 0.65 + e * (Math.PI - 0.15);
+    const r = 3.4 + e * 0.9;
+    camPos.set(rt.pos.x + Math.sin(a) * r, rt.pos.y + 0.35 + e * 2.1, rt.pos.z + Math.cos(a) * r);
+    target.set(rt.pos.x, rt.pos.y + 0.75, rt.pos.z).lerp(v2.set(rt.pos.x + o.x * 30, rt.pos.y - 8, rt.pos.z + o.z * 30), e * 0.22);
+    v1.subVectors(camPos, target);
+    const len = v1.length();
+    v1.divideScalar(len);
+    const hit = raycastBuildings(target.x, target.y, target.z, v1.x, v1.y, v1.z, len);
+    if (hit) camPos.copy(target).addScaledVector(v1, Math.max(0.6, hit.dist - 0.3));
+    camState.pos.lerp(camPos, 1 - Math.exp(-dt * 3.5));
+    camera.position.copy(camState.pos);
+    camera.lookAt(target);
+    camState.roll = 0;
+    camera.fov += (44 - camera.fov) * Math.min(1, dt * 2.5);
+    camera.updateProjectionMatrix();
+    // Hand back facing out over the edge.
+    rt.camYaw = Math.atan2(-o.x, -o.z);
+    rt.camPitch = -0.25;
+    return;
+  }
   // Auto-follow behind the direction of travel when the player isn't steering the camera.
   const moving = Math.hypot(rt.vel.x, rt.vel.z) > 6;
-  if (rt.lookIdle > 1.2 && moving && (rt.mode === "swing" || rt.mode === "fly" || rt.mode === "drive" || rt.mode === "zip")) {
+  if (rt.lookIdle > 1.2 && moving && (rt.mode === "swing" || rt.mode === "fly" || rt.mode === "drive" || rt.mode === "zip" || rt.mode === "wallrun")) {
     const goal = Math.atan2(-rt.vel.x, -rt.vel.z);
     const diff = Math.atan2(Math.sin(goal - rt.camYaw), Math.cos(goal - rt.camYaw));
     rt.camYaw += diff * Math.min(1, dt * 1.5);
   }
   const riding = rt.mode === "drive" && rt.car >= 0 && isBike(cars[rt.car]);
-  const baseDist = riding ? 5.6 : rt.mode === "drive" ? 8.5 : rt.mode === "fly" ? 6 + Math.min(6, speed * 0.06) : rt.mode === "swing" ? 7 : rt.mode === "wall" ? 6 : pad.sprint ? 5.2 : 4.4;
+  const baseDist = riding ? 5.6 : rt.mode === "drive" ? 8.5 : rt.mode === "fly" ? 6 + Math.min(6, speed * 0.06) : rt.mode === "swing" ? 7 : rt.mode === "wall" || rt.mode === "wallrun" ? 6 : pad.sprint ? 5.2 : 4.4;
   const dist = baseDist * pad.zoom;
   const shoulder = (rt.mode === "fly" && speed > 30 ? 0 : rt.mode === "drive" ? 0 : 0.6) * Math.min(1, pad.zoom);
   target.copy(rt.pos).addScaledVector(UP, riding ? 1.45 : rt.mode === "drive" ? 1.6 : 1.55);

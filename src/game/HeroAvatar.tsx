@@ -6,8 +6,8 @@ import type { HeroDef } from "./heroes";
 import { toCharacterSpace, type Vec3 } from "./rig/math";
 import { useHeroModel } from "./rig/model";
 import { bodyTargets, type BodyTargets } from "./rig/posing";
-import { aimArm, type SpiderPoseName, spiderTargets } from "./rig/spiderPoses";
-import { rt } from "./state";
+import { aimArm, PERCH_DROP, type SpiderPoseName, spiderTargets } from "./rig/spiderPoses";
+import { isGroundRoll, rt } from "./state";
 import { humanLayer, ROLL_KIND } from "./human/humanPoses";
 import { rideTargets } from "./rig/ridePose";
 import { cars, isBike } from "./vehicles";
@@ -33,6 +33,9 @@ function dampTargets(c: BodyTargets | null, t: BodyTargets, dt: number, rate: nu
   return { leftArm: arm(c.leftArm, t.leftArm), rightArm: arm(c.rightArm, t.rightArm), leftLeg: leg(c.leftLeg, t.leftLeg), rightLeg: leg(c.rightLeg, t.rightLeg), lean: damp(c.lean, t.lean, rate, dt), hands: t.hands };
 }
 
+/** Wall run: how far the body tips towards the wall (rad). */
+const WALLRUN_TILT = 0.95;
+
 const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
 
 /** The selected hero's rigged model, posed procedurally from the gameplay state every frame. */
@@ -57,9 +60,11 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     pivot.current.position.y = riding ? 0.86 : model.feet * model.fit;
     pivot.current.position.z = riding ? -0.22 : 0;
     // A ground roll tucks low; a vault lifts the knees over.
-    if (hero.id === "human" && rt.stunt.t < 1 && rt.mode === "ground") pivot.current.position.y -= 0.5 * Math.sin(Math.PI * rt.stunt.t);
-    // The arrival's three-point landing sinks the pelvis; it rises smoothly as he stands.
-    const sink = opening.pose === "land3" ? LAND3_DROP : 0;
+    if ((hero.id === "human" || isGroundRoll()) && rt.stunt.t < 1 && rt.mode === "ground") pivot.current.position.y -= 0.5 * Math.sin(Math.PI * rt.stunt.t);
+    // Three-point landings (the arrival's, and hard landings in play) and the perch sink the
+    // pelvis; it rises smoothly as he stands.
+    const landW = hero.id !== "human" && rt.mode === "ground" ? Math.min(1, rt.landing * 1.6) : 0;
+    const sink = opening.pose === "land3" ? LAND3_DROP : rt.mode === "perch" ? PERCH_DROP : landW * LAND3_DROP;
     flight.current.sink = damp(flight.current.sink, sink, sink > flight.current.sink ? 40 : 3.5, Math.min(rawDt, 0.05));
     pivot.current.position.y -= flight.current.sink;
 
@@ -71,7 +76,7 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     let targets: BodyTargets;
     let head = { turn: 0, nod: 0, tilt: 0 };
     const human = hero.id === "human";
-    const rolling = human && rt.attackKind === ROLL_KIND && rt.stunt.t < 1;
+    const rolling = (human && rt.attackKind === ROLL_KIND && rt.stunt.t < 1) || isGroundRoll();
     let rate = 10;
     let pitch = 0;
     let roll = 0;
@@ -136,6 +141,19 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
         w.aimRight = 1;
         w.leap = 0.6;
         input.aimRight = toChar(rt.zipTarget.x - rt.pos.x, rt.zipTarget.y - shoulder, rt.zipTarget.z - rt.pos.z);
+      } else if (rt.mode === "perch") {
+        w.perch = 1;
+        rate = 9;
+        // A slow look around the skyline.
+        head = { turn: Math.sin(clock.elapsedTime * 0.45) * 0.35, nod: -0.3, tilt: 0 };
+      } else if (rt.mode === "wallrun") {
+        // Running along the facade: the run cycle, body tipped so the feet are on the wall.
+        w.run = 1;
+        gait.current += (hspeed * dt) / 2.6;
+        input.phase = gait.current;
+        rate = 14;
+        const wallRight = rt.wallNormal.x * Math.cos(rt.yaw) - rt.wallNormal.z * Math.sin(rt.yaw);
+        roll = wallRight > 0 ? WALLRUN_TILT : -WALLRUN_TILT;
       } else if (rt.mode === "wall") {
         w.climb = 1;
         gait.current += (Math.abs(rt.vel.y) + hspeed) * dt * 0.45;

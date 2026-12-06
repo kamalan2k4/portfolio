@@ -29,7 +29,8 @@ export type SpiderPoseName =
   | "climb"
   | "swing"
   | "coil"
-  | "leap";
+  | "leap"
+  | "perch";
 
 export interface SpiderPoseInput {
   weights: Partial<Record<SpiderPoseName, number>>;
@@ -86,6 +87,20 @@ const LAND: Pose = {
   leftLeg: leg([0.26, -0.18, 0.95], [0.06, -0.97, -0.22], [0, -0.3, 0.95]),
   rightLeg: leg([-0.14, -0.9, -0.41], [-0.04, -0.12, -0.99], [0, -0.92, -0.38]),
   lean: 0.95,
+};
+
+/**
+ * Perched on a roof edge: a deep squat, knees wide, the right hand hanging down between the
+ * knees towards the lip, the left forearm resting across the knee. The caller lowers the
+ * pelvis by PERCH_DROP.
+ */
+export const PERCH_DROP = 0.55;
+const PERCH: Pose = {
+  rightArm: arm([-0.1, -0.97, -0.2], [0.0, -0.96, -0.28], [0, -0.9, 0.42], [0, -1, 0.05]),
+  leftArm: arm([0.3, -0.62, 0.72], [-0.45, -0.35, 0.82], [-0.5, -0.45, 0.74], [0, -0.6, -0.8]),
+  leftLeg: leg([0.45, 0.02, 0.89], [0.1, -0.96, -0.26], [0.12, -0.45, 0.88]),
+  rightLeg: leg([-0.45, 0.02, 0.89], [-0.1, -0.96, -0.26], [-0.12, -0.45, 0.88]),
+  lean: 0.85,
 };
 
 /** Coiled to jump: knees bent, arms back. */
@@ -222,6 +237,8 @@ function poseOf(name: SpiderPoseName, input: SpiderPoseInput, clock: number): Po
       return coilPose(input.swingHand ?? "right");
     case "leap":
       return { leftArm: LEAP_ARM, rightArm: mirrorArm(LEAP_ARM), leftLeg: LEAP_LEG_L, rightLeg: LEAP_LEG_R, lean: 0.15 };
+    case "perch":
+      return PERCH;
   }
 }
 
@@ -317,6 +334,7 @@ export const SPIDER_POSES: readonly SpiderPoseName[] = [
   "swing",
   "coil",
   "leap",
+  "perch",
 ];
 
 /** Keeps a foot's roll when the poses that set it dominate (the soles-together hang). */

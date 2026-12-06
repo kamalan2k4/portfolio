@@ -153,6 +153,7 @@ function Prompts() {
   const nearCar = useGame((s) => s.nearCar);
   const vehicle = useGame((s) => s.vehicle) ?? "car";
   const mode = useGame((s) => s.mode);
+  const canPerch = useGame((s) => s.canPerch);
   const locked = useGame((s) => s.locked);
   const overlay = useWorld((s) => s.overlay);
   if (overlay !== "none") return null;
@@ -163,6 +164,16 @@ function Prompts() {
         <button type="button" className="pointer-events-auto btn btn-primary" onClick={() => useWorld.getState().openPanel(nearby)}>
           <kbd className="rounded border border-night/30 px-1.5 font-mono text-xs">E</kbd> Open {destinationById(nearby).name}
         </button>
+      )}
+      {canPerch && !nearby && mode === "ground" && (
+        <p className="rounded-full bg-black/60 px-4 py-2 backdrop-blur-md">
+          <kbd className="font-mono">E</kbd> Perch
+        </p>
+      )}
+      {mode === "perch" && (
+        <p className="rounded-full bg-black/60 px-4 py-2 backdrop-blur-md">
+          <kbd className="font-mono">Space</kbd> Dive · hold to swing · <kbd className="font-mono">E</kbd> Stand up
+        </p>
       )}
       {(nearCar || mode === "drive") && (
         <p className="rounded-full bg-black/60 px-4 py-2 backdrop-blur-md">

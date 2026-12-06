@@ -57,4 +57,21 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
     - The release adds no energy (+0.1 %), and he peaks below the anchor.
     - A 10 s chain links 6–10 swings, stays below 41 m, swing speed ≤ 51 m/s.
     - The same swing under 4× CPU throttling ends within 0.02–0.06 m of the unthrottled one.
+- **G4 Signature behaviours: done.**
+  - Hard landings depend on speed:
+    - Fast: a forward roll that keeps 85 % of the speed, for Spider-Man and the human.
+    - Slow (Spider-Man): a three-point landing with the pelvis dropped, held for about 0.35 s before he can move.
+    - Iron Man keeps his own superhero landing.
+  - Wall run: a glancing hit at 12 m/s or more on a wall at least 3 m taller than him runs along it. Gravity is light at first, forward input keeps the pace, and the body tips so the feet are on the facade. He peels off at the wall's end, after 1.8 s or below 7 m/s. Jump kicks off away from the wall.
+  - Perch:
+    - Standing still near the lip of a roof with a drop of 8 m or more shows **E Perch** (a **Perch** button on touch). The district's door keeps priority for E.
+    - E snaps him to the lip, facing out, in a deep crouch with his head slowly scanning the skyline.
+    - The camera opens on a low front three-quarter hero shot, then moves behind and above him to look over the city. Looking around hands the camera back.
+    - Exits: jump (or pushing forward) dives off outwards, and holding jump turns the dive into a swing. Pulling back or E stands him up.
+  - Test: `scripts/universe-signature.mjs`, 20/20 pass:
+    - Three-point landing: plants, holds 0.00 m for 0.3 s, then runs.
+    - Landing roll: rolls forward at 12.8 m/s.
+    - Wall run: covers 24.9 m, ends by itself, and the kick-off leaves at 10 m/s.
+    - Perch: no prompt mid-roof and a prompt at the edge, on the lip 0.22 m in and facing out, holds steady, stands up, and the dive turns into a swing.
+  - Pose screenshots were reviewed (perch front and over-shoulder, wall run, landing). The perch hand hangs between the knees rather than touching the ledge.
 - Music player: type-to-search (needs `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`), plays, closes, keeps playing. Done.

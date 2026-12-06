@@ -14,6 +14,7 @@ export function TouchControls({ hero }: { hero: HeroId }) {
   const nearCar = useGame((s) => s.nearCar);
   const bike = useGame((s) => s.vehicle) === "bike";
   const nearby = useGame((s) => s.nearby);
+  const canPerch = useGame((s) => s.canPerch);
   const driving = mode === "drive";
   return (
     <>
@@ -22,6 +23,7 @@ export function TouchControls({ hero }: { hero: HeroId }) {
       <div className="pointer-events-none absolute right-3 bottom-4 flex flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)] sm:right-6 sm:bottom-6">
         <div className="flex gap-3">
           {nearby && !driving && <ActionButton label="Open" tap="interact" small />}
+          {!nearby && ((canPerch && mode === "ground") || mode === "perch") && <ActionButton label={mode === "perch" ? "Stand up" : "Perch"} tap="interact" small />}
           {(nearCar || driving) && <ActionButton label={driving ? (bike ? "Get off" : "Exit car") : bike ? "Ride" : "Drive"} tap="car" small />}
         </div>
         <div className="flex items-end gap-3">
@@ -34,7 +36,7 @@ export function TouchControls({ hero }: { hero: HeroId }) {
               <ActionButton label="Down" hold="down" />
             </div>
           ) : (
-            <ActionButton label={driving ? "Brake" : hero === "spiderman" ? "Jump / Swing" : hero === "human" ? "Jump" : "Take off"} tap="jump" hold="jumpHeld" big />
+            <ActionButton label={driving ? "Brake" : hero === "spiderman" ? (mode === "perch" ? "Dive" : "Jump / Swing") : hero === "human" ? "Jump" : "Take off"} tap="jump" hold="jumpHeld" big />
           )}
         </div>
       </div>
