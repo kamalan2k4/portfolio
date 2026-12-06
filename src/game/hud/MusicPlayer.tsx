@@ -1,350 +1,377 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { configured } from "@/lib/spotify/auth";
+import { connect, cycleRepeat, livePosition, myPlaylists, next, play, previous, queue, restore, search, seek, setShuffle, setVolume, signOut, type SpPlaylist, type SpTrack, toggle, useSpotify } from "@/lib/spotify/player";
+import { PreviewPlayer } from "./PreviewPlayer";
 
 /**
- * Bring your own soundtrack: type a song, pick it, and it plays while you explore.
- * Search runs through /api/spotify/search; playback uses Spotify's embed (iFrame API), which
- * stays mounted off-screen when the panel closes, so the music keeps playing.
- * Signed in to Spotify in this browser → full tracks; otherwise Spotify's 30-second previews.
+ * The in-game music player. With the Spotify app configured, visitors connect their own
+ * Spotify (a one-time sign-in in a small popup that closes itself) and everything happens in
+ * this panel: search, their playlists, play, pause, next, previous, seek, volume, shuffle,
+ * repeat and queue, with the music playing in this tab (Spotify's Web Playback SDK). Without
+ * the app, or by choice, it falls back to preview mode (Spotify's embed).
  */
-
-const KEY = "kcs-spotify";
-/** Spotify's "Today's Top Hits": what the player shows before anything is picked. */
-const DEFAULT_URI = "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M";
-
-type Track = { id: string; name: string; artists: string; album: string; explicit: boolean; image: string | null };
-type Controller = {
-  loadUri: (uri: string) => void;
-  play: () => void;
-  togglePlay: () => void;
-  addListener: (ev: string, cb: (e: { data: { isPaused?: boolean; isBuffering?: boolean } }) => void) => void;
-  destroy: () => void;
-};
-type IFrameAPI = { createController: (el: HTMLElement, opts: { uri: string; width: string; height: number }, cb: (c: Controller) => void) => void };
-declare global {
-  interface Window {
-    onSpotifyIframeApiReady?: (api: IFrameAPI) => void;
-    __spotifyApi?: IFrameAPI;
-  }
-}
-
-/** open.spotify.com/{type}/{id} (with or without /intl-xx/) or spotify:{type}:{id}. */
-export function parseSpotify(input: string): { type: string; id: string } | null {
-  const s = input.trim();
-  const url = s.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(playlist|album|track|artist|episode|show)\/([A-Za-z0-9]{10,})/);
-  if (url) return { type: url[1], id: url[2] };
-  const uri = s.match(/^spotify:(playlist|album|track|artist|episode|show):([A-Za-z0-9]{10,})$/);
-  return uri ? { type: uri[1], id: uri[2] } : null;
-}
-
-function loadApi(): Promise<IFrameAPI> {
-  if (window.__spotifyApi) return Promise.resolve(window.__spotifyApi);
-  return new Promise((resolve) => {
-    const prev = window.onSpotifyIframeApiReady;
-    window.onSpotifyIframeApiReady = (api) => {
-      window.__spotifyApi = api;
-      prev?.(api);
-      resolve(api);
-    };
-    if (!document.querySelector("script[data-spotify-iframe-api]")) {
-      const s = document.createElement("script");
-      s.src = "https://open.spotify.com/embed/iframe-api/v1";
-      s.async = true;
-      s.dataset.spotifyIframeApi = "";
-      document.body.appendChild(s);
-    }
-  });
-}
-
-type Saved = { uri: string; title: string };
-function readSaved(): Saved | null {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return null;
-    if (raw.startsWith("{")) return JSON.parse(raw) as Saved;
-    // Older format: a bare Spotify link.
-    const p = parseSpotify(raw);
-    return p ? { uri: `spotify:${p.type}:${p.id}`, title: "Your pick" } : null;
-  } catch {
-    return null;
-  }
-}
-
 export function MusicPlayer({ visible }: { visible: boolean }) {
+  const [preview, setPreview] = useState(false);
+  if (!configured() || preview) return <PreviewPlayer visible={visible} onConnect={configured() ? () => setPreview(false) : undefined} />;
+  return <SpotifyPlayer visible={visible} onPreview={() => setPreview(true)} />;
+}
+
+const fmt = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+function Cover({ src, size = 40 }: { src: string | null; size?: number }) {
+  return src ? (
+    // Small remote album art; next/image would need Spotify's CDN whitelisted for no gain.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" width={size} height={size} className="shrink-0 rounded object-cover" style={{ width: size, height: size }} loading="lazy" />
+  ) : (
+    <span className="shrink-0 rounded bg-white/10" style={{ width: size, height: size }} />
+  );
+}
+
+const iconBtn = "grid h-9 w-9 place-items-center rounded-full text-white/80 hover:bg-white/10 hover:text-white disabled:opacity-35";
+
+function SpotifyPlayer({ visible, onPreview }: { visible: boolean; onPreview: () => void }) {
+  const sp = useSpotify();
   const [open, setOpen] = useState(false);
-  const [started, setStarted] = useState(false);
   const [hint, setHint] = useState(true);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Track[]>([]);
-  const [status, setStatus] = useState<"idle" | "loading" | "empty" | "unavailable" | "error">("idle");
-  const [now, setNow] = useState<Saved | null>(null);
-  const [paused, setPaused] = useState(true);
-  /** A song was picked and we're waiting for it to actually play before closing the panel. */
-  const [awaiting, setAwaitingState] = useState<"no" | "starting" | "tap">("no");
-  const awaitingRef = useRef<"no" | "starting" | "tap">("no");
-  const setAwaiting = (v: "no" | "starting" | "tap") => {
-    awaitingRef.current = v;
-    setAwaitingState(v);
-  };
-  const tapTimer = useRef(0);
-  const host = useRef<HTMLDivElement>(null);
-  const ctl = useRef<Controller | null>(null);
-  const pending = useRef<string | null>(null);
+  const [tab, setTab] = useState<"songs" | "playlists">("songs");
+  const [found, setFound] = useState<{ tracks: SpTrack[]; playlists: SpPlaylist[] } | null>(null);
+  const [lists, setLists] = useState<SpPlaylist[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const timer = useRef(0);
+  const seq = useRef(0);
 
   useEffect(() => {
     const id = window.setTimeout(() => setHint(false), 9000);
     return () => clearTimeout(id);
   }, []);
-
-  // Create the embed once, the first time the panel opens.
+  // A previous sign-in comes back on its own (no popup).
   useEffect(() => {
-    if (!started || ctl.current || !host.current) return;
-    let cancelled = false;
-    const saved = readSaved();
-    loadApi().then((api) => {
-      if (cancelled || !host.current) return;
-      const el = document.createElement("div");
-      host.current.appendChild(el);
-      // A song picked before the embed existed goes straight in.
-      const first = pending.current ?? saved?.uri ?? DEFAULT_URI;
-      api.createController(el, { uri: first, width: "100%", height: 152 }, (c) => {
-        ctl.current = c;
-        // Picked while the embed was being built: switch to it.
-        if (pending.current && pending.current !== first) c.loadUri(pending.current);
-        // Spotify reports playback only once something is really playing (or stops).
-        c.addListener("playback_update", (e) => {
-          if (typeof e.data.isPaused !== "boolean") return;
-          setPaused(e.data.isPaused);
-          if (!e.data.isPaused && !e.data.isBuffering) {
-            // It's playing: the picker's job is done.
-            clearTimeout(tapTimer.current);
-            if (awaitingRef.current !== "no") setOpen(false);
-            awaitingRef.current = "no";
-            setAwaitingState("no");
-          }
-        });
-        c.addListener("ready", () => {
-          if (!pending.current) return;
-          pending.current = null;
-          c.play();
-        });
-      });
-      if (saved && !pending.current) setNow(saved);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [started]);
+    void restore();
+  }, []);
+  const signedIn = sp.status === "ready" || sp.status === "premium-required";
+  useEffect(() => {
+    if (open && signedIn && !lists) myPlaylists().then(setLists, () => setLists([]));
+  }, [open, signedIn, lists]);
+  useEffect(() => {
+    if (open && signedIn) window.setTimeout(() => input.current?.focus(), 50);
+  }, [open, signedIn]);
 
-  useEffect(() => () => ctl.current?.destroy(), []);
-
-  // Debounced search as you type.
-  const timer = useRef(0);
-  const abort = useRef<AbortController | null>(null);
-  const search = (value: string) => {
-    setQuery(value);
+  const onSearch = (v: string) => {
+    setQuery(v);
     clearTimeout(timer.current);
-    abort.current?.abort();
-    const q = value.trim();
-    if (q.length < 2 || parseSpotify(q)) {
-      setResults([]);
-      setStatus("idle");
+    const q = v.trim();
+    if (q.length < 2) {
+      setFound(null);
+      setBusy(false);
       return;
     }
-    setStatus("loading");
-    const ac = new AbortController();
-    abort.current = ac;
+    setBusy(true);
+    const id = ++seq.current;
     timer.current = window.setTimeout(async () => {
       try {
-        const res = await fetch(`/api/spotify/search?q=${encodeURIComponent(q)}`, { signal: ac.signal });
-        if (res.status === 503) return setStatus("unavailable");
-        if (!res.ok) return setStatus("error");
-        const d = (await res.json()) as { tracks: Track[] };
-        setResults(d.tracks);
-        setStatus(d.tracks.length ? "idle" : "empty");
-      } catch (e) {
-        if ((e as Error).name !== "AbortError") setStatus("error");
+        const r = await search(q);
+        if (id === seq.current) setFound(r);
+      } catch {
+        if (id === seq.current) setNote("Search failed. Try again in a moment.");
+      } finally {
+        if (id === seq.current) setBusy(false);
       }
-    }, 300);
+    }, 280);
   };
 
-  const play = useCallback((pick: Saved) => {
-    setNow(pick);
+  const start = async (opts: Parameters<typeof play>[0]) => {
+    setNote("");
+    if (sp.status === "premium-required") {
+      setNote("Spotify only lets Premium accounts play inside other apps. Switch to preview mode below to listen.");
+      return;
+    }
     try {
-      localStorage.setItem(KEY, JSON.stringify(pick));
-    } catch {
-      // Storage blocked: it plays for this visit only.
+      await play(opts);
+    } catch (e) {
+      setNote((e as Error).message === "no-device" ? "The player is still starting. Try again in a second." : "Spotify couldn't start that. Try again.");
     }
-    pending.current = pick.uri;
-    const c = ctl.current;
-    if (c) {
-      c.loadUri(pick.uri);
-      // Some embeds don't fire "ready" again after loadUri; ask to play anyway.
-      window.setTimeout(() => {
-        if (pending.current === pick.uri) {
-          pending.current = null;
-          c.play();
-        }
-      }, 900);
-    }
-    clearTimeout(timer.current);
-    abort.current?.abort();
-    setQuery("");
-    setResults([]);
-    setStatus("idle");
-    // Close as soon as it plays. If the browser blocks starting audio from here (some do
-    // until you've pressed play inside Spotify's player once), ask for one tap on ▶.
-    setAwaiting("starting");
-    clearTimeout(tapTimer.current);
-    tapTimer.current = window.setTimeout(() => {
-      if (awaitingRef.current === "starting") setAwaiting("tap");
-    }, 2200);
-  }, []);
-
-  const toggle = () => {
-    setStarted(true);
-    setOpen((o) => !o);
-    setAwaiting("no");
-    setHint(false);
-  };
-
-  useEffect(() => {
-    if (open) window.setTimeout(() => input.current?.focus(), 50);
-  }, [open]);
-
-  const submitLink = (e: React.FormEvent) => {
-    e.preventDefault();
-    const link = parseSpotify(query);
-    if (link) play({ uri: `spotify:${link.type}:${link.id}`, title: "Your link" });
-    else if (results[0]) play({ uri: `spotify:track:${results[0].id}`, title: `${results[0].name} · ${results[0].artists}` });
   };
 
   const show = visible && open;
+  const t = sp.track;
   return (
     <div className={`pointer-events-none absolute top-[4.1rem] right-3 flex flex-col items-end gap-2 sm:top-[4.6rem] sm:right-6 ${visible ? "" : "invisible"}`}>
       <div className="pointer-events-auto flex items-center gap-2">
-        {now && !open && (
-          <div className="flex max-w-[13rem] items-center gap-1.5 rounded-full border border-white/10 bg-black/55 py-1 pr-3 pl-1 text-xs backdrop-blur-md">
-            <button
-              type="button"
-              onClick={() => {
-                const c = ctl.current;
-                if (!c) return;
-                c.togglePlay();
-                // If nothing happens (audio blocked), open the player so one tap on ▶ starts it.
-                if (paused) {
-                  setAwaiting("starting");
-                  clearTimeout(tapTimer.current);
-                  tapTimer.current = window.setTimeout(() => {
-                    if (awaitingRef.current !== "starting") return;
-                    setOpen(true);
-                    setAwaiting("tap");
-                  }, 1500);
-                }
-              }}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/90 text-black"
-              aria-label={paused ? "Play music" : "Pause music"}
-            >
-              {paused ? "▶" : "❚❚"}
-            </button>
-            <span className="truncate text-white/85" title={now.title}>
-              {now.title}
+        {t && !open && (
+          <div className="flex max-w-[16rem] items-center gap-1 rounded-full border border-white/10 bg-black/60 py-1 pr-1 pl-1 text-xs backdrop-blur-md" aria-label="Now playing">
+            <Cover src={t.image} size={28} />
+            <span className="mx-1 min-w-0 flex-1 truncate text-white/85" title={`${t.name} · ${t.artists}`}>
+              {t.name}
             </span>
+            <button type="button" className="grid h-7 w-7 place-items-center rounded-full text-white/80 hover:bg-white/10" onClick={() => void previous()} aria-label="Previous song">
+              ⏮
+            </button>
+            <button type="button" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/90 text-black" onClick={() => void toggle()} aria-label={sp.paused ? "Play" : "Pause"}>
+              {sp.paused ? "▶" : "❚❚"}
+            </button>
+            <button type="button" className="grid h-7 w-7 place-items-center rounded-full text-white/80 hover:bg-white/10" onClick={() => void next()} aria-label="Next song">
+              ⏭
+            </button>
           </div>
         )}
-        <button type="button" onClick={toggle} aria-expanded={open} aria-controls="music-panel" className="btn btn-ghost min-h-10 gap-2 bg-black/50 px-3 text-sm backdrop-blur-md" title="Play your own music">
+        <button
+          type="button"
+          onClick={() => {
+            setOpen((o) => !o);
+            setHint(false);
+          }}
+          aria-expanded={open}
+          aria-controls="music-panel"
+          className="btn btn-ghost min-h-10 gap-2 bg-black/50 px-3 text-sm backdrop-blur-md"
+          title="Your Spotify"
+        >
           <span aria-hidden>♪</span>
           <span className="hidden sm:inline">Music</span>
           <span className="sr-only sm:hidden">Music</span>
         </button>
       </div>
 
-      {hint && !open && !now && (
+      {hint && !open && !t && (
         <p role="status" className="max-w-[15rem] rounded-xl border border-white/10 bg-black/70 px-3 py-2 text-left text-xs text-white/85 backdrop-blur-md">
-          🎧 Enjoy the city with your favourite music. Tap <b>Music</b> and type a song.
+          🎧 Explore with your own Spotify. Tap <b>Music</b>.
         </p>
       )}
 
-      {started && (
-        <section
-          id="music-panel"
-          aria-label="Music player"
-          className={`w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-white/10 bg-black/85 p-3 text-left shadow-2xl backdrop-blur-md ${show ? "pointer-events-auto" : "pointer-events-none fixed -left-[9999px]"}`}
-        >
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-sm font-semibold">Your soundtrack</p>
+      <section
+        id="music-panel"
+        aria-label="Music player"
+        className={`w-[min(23rem,calc(100vw-1.5rem))] rounded-2xl border border-white/10 bg-black/85 p-3 text-left shadow-2xl backdrop-blur-md ${show ? "pointer-events-auto" : "hidden"}`}
+        onKeyDown={(e) => {
+          // Typing and using the controls never drives the hero.
+          e.stopPropagation();
+          if (e.key === "Escape") setOpen(false);
+        }}
+      >
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#1ed760]" aria-hidden />
+            {sp.user ? <span className="truncate">{sp.user.name}&apos;s Spotify</span> : "Your Spotify"}
+          </p>
+          <div className="flex items-center gap-1">
+            {sp.user && (
+              <button type="button" onClick={signOut} className="rounded-full px-2 py-1 text-[11px] text-white/60 hover:bg-white/10 hover:text-white">
+                Log out
+              </button>
+            )}
             <button type="button" onClick={() => setOpen(false)} className="grid h-8 w-8 place-items-center rounded-full text-white/70 hover:bg-white/10 hover:text-white" aria-label="Close (music keeps playing)">
               ×
             </button>
           </div>
+        </div>
 
-          <form onSubmit={submitLink} role="search">
-            <label className="sr-only" htmlFor="song-search">
-              Search for a song
-            </label>
-            <input
-              ref={input}
-              id="song-search"
-              type="search"
-              autoComplete="off"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-              onKeyDown={(e) => {
-                e.stopPropagation();
-                if (e.key === "Escape") setOpen(false);
-              }}
-              placeholder="Type a song or artist…"
-              className="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-white/40"
-            />
-          </form>
+        {!signedIn ? (
+          <div className="space-y-3 py-1">
+            <p className="text-sm text-white/80">Play your own songs and playlists while you explore. Search, skip, seek: it all happens right here.</p>
+            <button type="button" disabled={sp.status === "connecting"} onClick={() => void connect()} className="w-full rounded-xl bg-[#1ed760] px-3 py-2.5 text-sm font-bold text-black hover:brightness-110 disabled:opacity-60">
+              {sp.status === "connecting" ? "Connecting…" : "Connect Spotify"}
+            </button>
+            <p className="text-[11px] leading-relaxed text-white/50">Spotify asks you to sign in once, in a small window that closes by itself. The game stays open. Playing inside the game needs Spotify Premium (Spotify&apos;s rule).</p>
+            {(sp.message || note) && (
+              <p role="status" className="rounded-lg bg-amber/15 px-3 py-2 text-xs text-amber">
+                {sp.message || note}
+              </p>
+            )}
+            <button type="button" onClick={onPreview} className="w-full rounded-xl border border-white/15 px-3 py-2 text-xs text-white/75 hover:bg-white/10">
+              Listen without signing in (previews)
+            </button>
+          </div>
+        ) : (
+          <>
+            <form role="search" onSubmit={(e) => e.preventDefault()}>
+              <label className="sr-only" htmlFor="sp-search">
+                Search Spotify
+              </label>
+              <input
+                ref={input}
+                id="sp-search"
+                type="search"
+                autoComplete="off"
+                value={query}
+                onChange={(e) => onSearch(e.target.value)}
+                placeholder="What do you want to play?"
+                className="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-white/40"
+              />
+            </form>
 
-          {(results.length > 0 || status !== "idle") && (
-            <ul className="mt-2 max-h-[min(16rem,40vh)] overflow-y-auto overscroll-contain" aria-label="Songs" aria-busy={status === "loading"}>
-              {results.map((t) => (
-                <li key={t.id}>
-                  <button
-                    type="button"
-                    onClick={() => play({ uri: `spotify:track:${t.id}`, title: `${t.name} · ${t.artists}` })}
-                    className="flex w-full items-center gap-3 rounded-lg p-1.5 text-left hover:bg-white/10 focus-visible:bg-white/10"
-                  >
-                    {t.image ? (
-                      // Tiny remote album covers; next/image would need Spotify's CDN whitelisted for no gain.
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={t.image} alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded" loading="lazy" />
-                    ) : (
-                      <span className="h-10 w-10 shrink-0 rounded bg-white/10" />
-                    )}
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm text-white">
-                        {t.name}
-                        {t.explicit && <span className="ml-1.5 rounded bg-white/20 px-1 text-[10px] text-white/80">E</span>}
-                      </span>
-                      <span className="block truncate text-xs text-white/55">{t.artists}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-              {status === "loading" && results.length === 0 && <li className="px-2 py-3 text-xs text-white/50">Searching…</li>}
-              {status === "empty" && <li className="px-2 py-3 text-xs text-white/50">No songs found. Try another name.</li>}
-              {status === "unavailable" && <li className="px-2 py-3 text-xs text-amber">Song search isn&apos;t switched on yet. Paste a Spotify song or playlist link instead.</li>}
-              {status === "error" && <li className="px-2 py-3 text-xs text-amber">Search failed. Try again in a moment.</li>}
-            </ul>
-          )}
+            {found ? (
+              <>
+                <div role="tablist" aria-label="Results" className="mt-2 flex gap-1 text-xs">
+                  {(["songs", "playlists"] as const).map((k) => (
+                    <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-full px-3 py-1 capitalize ${tab === k ? "bg-white text-black" : "bg-white/10 text-white/80 hover:bg-white/15"}`}>
+                      {k}
+                    </button>
+                  ))}
+                </div>
+                <ul className="mt-2 max-h-[min(15rem,34vh)] overflow-y-auto overscroll-contain" aria-label={tab === "songs" ? "Songs" : "Playlists"} aria-busy={busy}>
+                  {tab === "songs" &&
+                    found.tracks.map((tr, i) => (
+                      <li key={tr.id} className="group flex items-center gap-1 rounded-lg hover:bg-white/10">
+                        <button type="button" onClick={() => void start({ uris: found.tracks.slice(i).map((x) => x.uri) })} className="flex min-w-0 flex-1 items-center gap-3 p-1.5 text-left">
+                          <Cover src={tr.image} />
+                          <span className="min-w-0">
+                            <span className={`block truncate text-sm ${t?.id === tr.id ? "text-[#1ed760]" : "text-white"}`}>
+                              {tr.name}
+                              {tr.explicit && <span className="ml-1.5 rounded bg-white/20 px-1 text-[10px] text-white/80">E</span>}
+                            </span>
+                            <span className="block truncate text-xs text-white/55">{tr.artists}</span>
+                          </span>
+                          <span className="ml-auto pl-2 text-[11px] text-white/45 tabular-nums">{fmt(tr.durationMs)}</span>
+                        </button>
+                        <button type="button" onClick={() => void queue(tr.uri).then(() => setNote(`Added to queue: ${tr.name}`), () => setNote("Couldn't add to the queue."))} className="mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/15 hover:text-white" aria-label={`Add ${tr.name} to queue`} title="Add to queue">
+                          +
+                        </button>
+                      </li>
+                    ))}
+                  {tab === "playlists" &&
+                    found.playlists.map((pl) => (
+                      <li key={pl.id}>
+                        <PlaylistRow pl={pl} onPlay={() => void start({ context: pl.uri })} />
+                      </li>
+                    ))}
+                  {!busy && tab === "songs" && found.tracks.length === 0 && <li className="px-2 py-3 text-xs text-white/50">No songs found.</li>}
+                  {!busy && tab === "playlists" && found.playlists.length === 0 && <li className="px-2 py-3 text-xs text-white/50">No playlists found.</li>}
+                </ul>
+              </>
+            ) : busy ? (
+              <p className="mt-2 px-2 py-3 text-xs text-white/50">Searching…</p>
+            ) : (
+              <>
+                <p className="mt-3 mb-1 text-[11px] tracking-wide text-white/45 uppercase">Your playlists</p>
+                <ul className="max-h-[min(13rem,30vh)] overflow-y-auto overscroll-contain" aria-label="Your playlists">
+                  {lists === null && <li className="px-2 py-2 text-xs text-white/50">Loading…</li>}
+                  {lists?.length === 0 && <li className="px-2 py-2 text-xs text-white/50">No playlists yet. Search for anything above.</li>}
+                  {lists?.map((pl) => (
+                    <li key={pl.id}>
+                      <PlaylistRow pl={pl} onPlay={() => void start({ context: pl.uri })} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
 
-          {awaiting === "tap" && (
-            <p role="status" className="mt-3 rounded-lg bg-aqua/15 px-3 py-2 text-xs text-white">
-              Tap <b>▶</b> on the player below to start. This panel closes by itself and the music keeps playing.
-            </p>
-          )}
-          {awaiting === "starting" && <p className="mt-3 text-xs text-white/55">Starting your song…</p>}
-          <p className="mt-3 mb-1.5 text-[11px] tracking-wide text-white/45 uppercase">Now playing</p>
-          {/* The Spotify embed lives here; React never renders children into it. */}
-          <div ref={host} className={`min-h-[152px] overflow-hidden rounded-xl [&_iframe]:rounded-xl ${awaiting === "tap" ? "ring-2 ring-aqua" : ""}`} />
-          <p className="mt-1.5 text-[11px] text-white/45">Signed in to Spotify in this browser? Full songs. Otherwise 30-second previews. You can also paste a Spotify link above.</p>
-        </section>
-      )}
+            {(note || sp.message) && (
+              <p role="status" className="mt-2 rounded-lg bg-white/10 px-3 py-2 text-xs text-white/85">
+                {note || sp.message}
+              </p>
+            )}
+            {sp.status === "premium-required" && (
+              <button type="button" onClick={onPreview} className="mt-2 w-full rounded-xl border border-white/15 px-3 py-2 text-xs text-white/80 hover:bg-white/10">
+                Switch to preview mode
+              </button>
+            )}
+
+            <NowPlaying />
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function PlaylistRow({ pl, onPlay }: { pl: SpPlaylist; onPlay: () => void }) {
+  return (
+    <button type="button" onClick={onPlay} className="flex w-full items-center gap-3 rounded-lg p-1.5 text-left hover:bg-white/10">
+      <Cover src={pl.image} />
+      <span className="min-w-0">
+        <span className="block truncate text-sm text-white">{pl.name}</span>
+        <span className="block truncate text-xs text-white/55">
+          {pl.owner}
+          {pl.tracks ? ` · ${pl.tracks} songs` : ""}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** Now playing: cover, title, a seekable progress bar and the transport. */
+function NowPlaying() {
+  const sp = useSpotify();
+  const bar = useRef<HTMLInputElement>(null);
+  const time = useRef<HTMLSpanElement>(null);
+  const dragging = useRef(false);
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const pos = livePosition();
+      if (bar.current && !dragging.current) bar.current.value = String(pos);
+      if (time.current) time.current.textContent = fmt(dragging.current && bar.current ? Number(bar.current.value) : pos);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  const t = sp.track;
+  return (
+    <div className="mt-3 rounded-xl bg-white/5 p-2.5" aria-label="Now playing">
+      <div className="flex items-center gap-3">
+        <Cover src={t?.image ?? null} size={48} />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-white">{t ? t.name : sp.status === "ready" ? "Pick a song or playlist" : "Starting the player…"}</p>
+          <p className="truncate text-xs text-white/55">{t ? t.artists : "Plays right here, in the game"}</p>
+        </div>
+      </div>
+      <div className="mt-2 flex items-center gap-2 text-[10px] text-white/50 tabular-nums">
+        <span ref={time} className="w-8 text-right">
+          0:00
+        </span>
+        <input
+          ref={bar}
+          type="range"
+          min={0}
+          max={Math.max(1, sp.duration)}
+          step={500}
+          defaultValue={0}
+          disabled={!t}
+          aria-label="Seek"
+          onPointerDown={() => (dragging.current = true)}
+          onPointerUp={() => (dragging.current = false)}
+          onChange={(e) => {
+            if (!dragging.current) void seek(Number(e.target.value));
+          }}
+          onPointerCancel={() => (dragging.current = false)}
+          onMouseUp={(e) => void seek(Number((e.target as HTMLInputElement).value))}
+          onTouchEnd={(e) => void seek(Number((e.target as HTMLInputElement).value))}
+          onKeyUp={(e) => void seek(Number((e.target as HTMLInputElement).value))}
+          className="h-1 flex-1 accent-[#1ed760]"
+        />
+        <span className="w-8">{fmt(sp.duration)}</span>
+      </div>
+      <div className="mt-1 flex items-center justify-between">
+        <button type="button" className={`${iconBtn} ${sp.shuffle ? "text-[#1ed760]" : ""}`} onClick={() => void setShuffle(!sp.shuffle)} disabled={!t} aria-pressed={sp.shuffle} aria-label="Shuffle" title="Shuffle">
+          ⤮
+        </button>
+        <button type="button" className={iconBtn} onClick={() => void previous()} disabled={!t} aria-label="Previous song">
+          ⏮
+        </button>
+        <button type="button" className="grid h-10 w-10 place-items-center rounded-full bg-white text-black disabled:opacity-40" onClick={() => void toggle()} disabled={!t} aria-label={sp.paused ? "Play" : "Pause"}>
+          {sp.paused ? "▶" : "❚❚"}
+        </button>
+        <button type="button" className={iconBtn} onClick={() => void next()} disabled={!t} aria-label="Next song">
+          ⏭
+        </button>
+        <button type="button" className={`${iconBtn} ${sp.repeat ? "text-[#1ed760]" : ""}`} onClick={() => void cycleRepeat()} disabled={!t} aria-label={`Repeat: ${["off", "all", "one"][sp.repeat]}`} title={`Repeat: ${["off", "all", "one"][sp.repeat]}`}>
+          {sp.repeat === 2 ? "🔂" : "🔁"}
+        </button>
+      </div>
+      <label className="mt-1 flex items-center gap-2 text-[11px] text-white/50">
+        <span aria-hidden>🔈</span>
+        <span className="sr-only">Volume</span>
+        <input type="range" min={0} max={1} step={0.01} value={sp.volume} onChange={(e) => void setVolume(Number(e.target.value))} className="h-1 flex-1 accent-white" />
+      </label>
     </div>
   );
 }

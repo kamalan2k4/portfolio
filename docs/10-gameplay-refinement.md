@@ -226,4 +226,18 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
   - The arrival: he drops out of the portal, pulls a parachute at 58 m, and the canopy inflates (nine black and gold cells, lines to the toggles in his hands). He sinks at 8.5 m/s under a slow orbit shot, cuts away at 6.5 m (the canopy drifts off, folding and fading), and the slow motion and three-point landing follow. The parachute is only used in the arrival.
   - Tests: `scripts/universe-rescue.mjs` (21 checks: danger and slow-mo, the prompt, the Iron Man catch never touching the ground and flying out with 6 groups locked, the nanotech catch ending in a swing, a 6 m drop with no prompt, ignoring the prompt leading to game over and the game exiting); `universe-landing` (the parachute beats and an 8.5 m/s sink).
   - Updated regression: `universe-transform` (Kamalan mid-air now catches in the air; a suited hero still queues) and `universe-physics` (Kamalan is dropped onto roofs from a survivable 5 m). Signature, swing, stunts, helipad, motion, debug, stability and vitest all pass.
-- Music player: type-to-search (needs `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET`), plays, closes, keeps playing. Done.
+- **G12 Your own Spotify, inside the game: code done; going live needs the app's client ID (see below).**
+  - `src/lib/spotify/` and `src/game/hud/MusicPlayer.tsx`:
+    - Visitors connect their own Spotify with Authorization Code + PKCE in the browser. No secret is used.
+    - Spotify's sign-in page can't be framed, so it opens in a small popup that hands the code back to `/spotify-callback` and closes itself. The game page never navigates.
+    - Tokens refresh silently, and a reload restores the sign-in without a popup.
+  - In the panel: the account name, log out, search (songs and playlists), the visitor's playlists, play a song (the rest of the results queue after it) or a whole playlist, add to queue, and now playing with art, a seekable progress bar, previous / play-pause / next, shuffle, repeat (off / all / one) and volume. With the panel closed, a mini player keeps previous / play-pause / next.
+  - Playback is Spotify's Web Playback SDK. It runs as a device called "Kamalan's Universe" in this tab, and the music keeps playing through cinematics.
+  - Spotify's own limits, shown honestly in the UI:
+    - Playback inside another app needs **Premium**. Free accounts get a notice, search still works, and preview mode (the old embed) is offered.
+    - While the app is in Spotify's development mode, only users added under User Management can sign in. Spotify returns an error for others, and the panel explains it.
+  - Without `NEXT_PUBLIC_SPOTIFY_CLIENT_ID` the player stays in preview mode: the embed and server search, as before. The embed's own buttons (such as "Get Spotify") are Spotify's and can open spotify.com.
+  - To switch it on:
+    - Create an app at developer.spotify.com, tick Web API and Web Playback SDK, and add the redirect URIs `https://kamalan-cs.vercel.app/spotify-callback` and `http://127.0.0.1:3200/spotify-callback`.
+    - Set `NEXT_PUBLIC_SPOTIFY_CLIENT_ID` in Vercel and `.env.local`, add your account (and any testers) under User Management, then redeploy.
+  - Test: `scripts/universe-spotify.mjs`, 20 checks against **mocked** Spotify endpoints and a stand-in SDK (popup sign-in, PKCE exchange, device, playlists, search, play, pause/next/previous, seek, shuffle, repeat, queue, token on every call, mini player, reload restore, log out, free account). **Not yet tried against a real Spotify account**: no client ID or account was available here.
