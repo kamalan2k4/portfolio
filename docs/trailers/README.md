@@ -8,6 +8,7 @@
 | `spiderman.mp4` | Spider-Man, nanotech suit | about a minute, scored |
 | `kamalan.mp4` | Kamalan, no suit | about a minute, scored |
 | `stark-tower.mp4` | Iron Man: a cinematic journey to Stark Tower | about 35 s, silent, no text |
+| `spider-man-emotional.mp4` | Spider-Man, unmasked: an emotional cinematic trailer | about 59 s, silent, no text |
 
 They're for promotion and submissions. They aren't part of the site: `.vercelignore` keeps them out of deployments, and nothing in `public/` links to them.
 
@@ -35,3 +36,18 @@ python scripts/trailer/encode.py <ffmpeg> <framesDir> docs/trailers/stark-tower.
 ```
 
 `--every N --size WxH` on the recorder makes a quick low-resolution preview.
+
+## Spider-Man, emotional (`spider-man-emotional.mp4`)
+
+Also directed by the game: `src/game/trailer/spiderTrailer.ts`. Kamalan sits unmasked on a ledge at blue hour, then runs, jumps and swings down an avenue. After a last release he lets go and falls away, and it cuts to black. It plays silent, with no text, end card or logos.
+
+- Play it in a dev build: open the game with `?trailer=spider`, or use the debug panel's button, or run `__hero.spiderTrailer.play()`. Escape ends it.
+- Record it with motion blur (two sub-frames per frame), blend the sub-frames, then encode with no audio:
+
+```
+node scripts/trailer/record-spider.mjs http://localhost:3200 <framesDir> --blur 2
+python scripts/trailer/blend.py <framesDir>
+python scripts/trailer/encode.py <ffmpeg> <framesDir> docs/trailers/spider-man-emotional.mp4 --silent
+```
+
+`--every N --size WxH` makes a quick preview, and `--from S --to S` captures only part of it.

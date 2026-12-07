@@ -307,3 +307,35 @@ Brief: `Kamalan_Universe_Claude_Prompt.txt` (gameplay refinement, superhero mech
   - Pasting a Spotify song, album or playlist link plays it at once, no Enter needed. Song search works only if `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` are set on the server; otherwise the panel asks for a link.
   - Visitors signed in to Spotify in that browser hear full songs; everyone else hears Spotify's 30-second previews.
   - Test: `scripts/universe-music.mjs` (pick → closes → still playing 8 s later; pasted link plays).
+- **G18 Spider-Man emotional trailer director: done.**
+  - `src/game/trailer/spiderTrailer.ts` is an in-game director for a 59 s silent cut with no text, following the brief's eight scenes:
+    1. Blue hour: a slow dolly in on him sitting on a ledge, his phone's glow on his face.
+    2. A long-lens close-up that moves from profile to three-quarter. The phone goes off and is put away, then he slumps.
+    3. He looks up, plants his hands, swings his legs back onto the roof, stands, looks back, then walks, jogs and runs.
+    4. The rooftop run: rear tracking, a 2.4 s face close-up at 0.5×, a side profile, and a somersault from low on the roof.
+    5. Feet at the lip, a wide side shot of the jump with slow motion at take-off, and a push in on his face mid-air. Then the landing roll, a vault over a rooftop air-con unit, and off the far roof.
+    6. Four swings down a straight avenue, with webs to real walls on alternating sides. Velocity-matched frontal shots with Dutch angles, and slow motion at each release.
+    7. The last release carries him up. His torso opens to the sky and his head goes back, at 0.3×.
+    8. The lens above him, close on his face. His eyes leave it, he rolls away and falls into the lit avenue as the lens slows. Then black: no web, no landing.
+  - Unmasked (`src/game/rig/unmask.ts`):
+    - Kamalan's head (the baked face, hair, ears and glasses with clear lenses) is fitted rigidly to the suit's head bone. The suit's own head triangles are hidden.
+    - The neck is blended between the head and spine bones on the CPU each frame, so deep nods bend inside the collar with no seam.
+  - The face rig:
+    - The avatar's head had only two morphs, mouthOpen and mouthSmile.
+    - The rest are now built procedurally from the eye positions: inner brows up, brows down, heavy lids, blink and frown. Eye gaze rotates the eye meshes.
+    - The director scripts a sad, tired expression with fixed, uneven blink times.
+  - Mood poses (`moodPoses.ts`): sitting with the phone, slumping, swinging the legs back over, standing, a gait from walk to run, tuck, take-off, flight, landing, vault, swing, opening to the sky, falling away.
+  - The route (`spiderRoute.ts`):
+    - Two real roofs and the jump between them; the drop off the second roof into the avenue.
+    - The swings are simulated at 240 Hz with the rope as a hard constraint, on anchors scored from the walls that face the avenue.
+    - Gravity is 1.6 g while swinging so the arcs read at trailer speed; the final fall uses real gravity. Nothing passes through a building.
+  - The look (`FilmLook.tsx`):
+    - A blue-hour grade: deep blue-grey sky, a warm band low down, few stars, cool haze, cool key light.
+    - Warm windows and amber street lights; a soft face fill.
+    - Depth of field on his face, restrained bloom, a muted grade, grain and a vignette. All of it is put back afterwards.
+    - In takes the web is thin and off-white.
+  - Slow motion is the world clock's rate, eased between keyframes. Every camera is placed from his actual head (`body.head`).
+  - New in the game: rooftop air-con units (`city/RoofUnits.tsx`, `roofUnitData.ts`), drawn and solid, on five roofs west of Times Square.
+  - While it plays, input (including motion controls) is ignored, the interface is hidden and the music is paused. The game is restored when it ends or Escape is pressed.
+  - Dev access: `?trailer=spider`, the debug panel button, or `__hero.spiderTrailer.play()`.
+  - Recording: `scripts/trailer/record-spider.mjs` (with `--blur 2`), then `blend.py`, then `encode.py --silent`, giving `docs/trailers/spider-man-emotional.mp4`.

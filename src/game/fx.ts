@@ -12,6 +12,10 @@ export const body = {
   rightHand: new Vector3(),
   leftHand: new Vector3(),
   chest: new Vector3(),
+  /** The head bone (film: the phone faces it, the fill light finds it). */
+  head: new Vector3(),
+  /** Pelvis height above the feet when standing (m). */
+  pelvis: 0,
   thrusters: [new Vector3(), new Vector3(), new Vector3(), new Vector3()],
   thrustDirs: [new Vector3(0, -1, 0), new Vector3(0, -1, 0), new Vector3(0, -1, 0), new Vector3(0, -1, 0)],
   ready: false,

@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { Group, Mesh, Object3D } from "three";
 import { body, fx } from "./fx";
 import type { HeroDef } from "./heroes";
@@ -18,6 +18,7 @@ import { chutePose, downPose, dropPose, LAND3_DROP, land3Pose } from "./human/sc
 import { avatar, seq, seqTargets } from "./suitup/seq";
 import { director } from "./stunts/director";
 import { ctl } from "./motion/adapters";
+import { attachUnmask, type Unmask } from "./rig/unmask";
 
 const damp = (c: number, t: number, rate: number, dt: number) => c + (t - c) * (1 - Math.exp(-rate * dt));
 
@@ -66,6 +67,13 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
   const pose = useRef<BodyTargets | null>(null);
   const gait = useRef(0);
   const flight = useRef({ pitch: 0, roll: 0, lastYaw: rt.yaw, sink: 0 });
+  // Spider-Man unmasked (film only): built once per model, the first time a shot asks.
+  const unmask = useRef<Unmask | null>(null);
+  const unmaskFor = useRef<Object3D | null>(null);
+  useEffect(() => {
+    unmask.current = null;
+    unmaskFor.current = null;
+  }, [model]);
 
   useFrame(({ clock }, rawDt) => {
     if (!model || !root.current || !pivot.current || !tilt.current) return;
@@ -224,7 +232,9 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     // Film mode (trailer takes): the shot's pose and orientation.
     const fp = film.pose;
     if (fp) {
-      targets = fp.iron
+      targets = fp.targets
+        ? fp.targets
+        : fp.iron
         ? bodyTargets({ flight: 0, brake: 0, talk: 0, cheer: 0, hipsHands: 0, wave: 0, crouch: 0, ...fp.iron }, clock.elapsedTime)
         : spiderTargets({ weights: fp.weights ?? {}, swingHand: "right", phase: fp.phase }, clock.elapsedTime);
       if (fp.pockets) targets = humanLayer(targets, fp.pockets, null).targets;
@@ -248,6 +258,19 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     }
     if (film.look) head = film.look;
     if (human) setSmile(model.scene, film.smile);
+    if (hero.id === "spiderman" && (film.unmask || unmask.current)) {
+      if (unmaskFor.current !== model.scene) {
+        const scene = model.scene;
+        unmaskFor.current = scene;
+        attachUnmask(scene)
+          .then((u) => {
+            if (unmaskFor.current === scene) unmask.current = u;
+          })
+          .catch((e) => console.error("unmask failed", e));
+      }
+      unmask.current?.set(film.unmask);
+      if (film.face) unmask.current?.express(film.face);
+    }
 
     // Whole-body stunts around the pelvis.
     let sx = 0;
@@ -274,6 +297,9 @@ export function HeroAvatar({ hero }: { hero: HeroDef }) {
     model.rig.worldPosition("RightHand", body.rightHand);
     model.rig.worldPosition("LeftHand", body.leftHand);
     model.rig.worldPosition("Spine2", body.chest);
+    model.rig.worldPosition("Head", body.head);
+    if (hero.id === "spiderman") unmask.current?.update();
+    body.pelvis = model.feet * model.fit;
     if (hero.id === "ironman") {
       const t = model.rig.thrusters();
       [t.leftHand, t.rightHand, t.leftFoot, t.rightFoot].forEach((a, i) => {

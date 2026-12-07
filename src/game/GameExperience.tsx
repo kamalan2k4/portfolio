@@ -16,10 +16,11 @@ import { cars } from "./vehicles";
 import DimensionalFall from "@/experience/DimensionalFall";
 import { opening, startLanding } from "./landing";
 import { chooseSuit, offerIdentity, openSuitSelector, reducedMotion as suitMotionPref, resetTransform, suitSwap, transform } from "./suits";
-import { resetSeq, seq, skipSeq } from "./suitup/seq";
+import { avatar, resetSeq, seq, skipSeq } from "./suitup/seq";
 import { impactSpeed, inDanger, rescue, resetRescue } from "./suitup/rescue";
 import { film, resetFilm } from "./film";
 import { playStarkTrailer, prepareTrailer, startTrailer, stopTrailer, trailer } from "./trailer/starkTrailer";
+import { playSpiderTrailer, prepareSpiderTrailer, SPIDER_TIMELINE, spiderTrailer, startSpiderTrailer, stopSpiderTrailer } from "./trailer/spiderTrailer";
 import { PAD, UNITS, WALK } from "./suitup/dock";
 import { director, endShot } from "./stunts/director";
 import { way } from "./Wayfinding";
@@ -55,7 +56,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
 
   useEffect(() => {
     // Dev-only inspection hook for automated play tests.
-    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, way, director, suits: { chooseSuit, transform, skipSeq, reducedMotion: suitMotionPref, suitSwap }, dock: { PAD, WALK, UNITS }, city: { buildings, supportBelow }, rescue: { rescue, inDanger, impactSpeed }, film, trailer: { state: trailer, play: playStarkTrailer, prepare: prepareTrailer, start: startTrailer, stop: stopTrailer }, motion: { motion, ctl, prefs: useMotionPrefs, ui: useMotionUi, recenter, startMotion }, diag };
+    (window as unknown as { __hero?: unknown }).__hero = { rt, cars, pad, opening, game: useGame, seq, avatar, way, director, suits: { chooseSuit, transform, skipSeq, reducedMotion: suitMotionPref, suitSwap }, dock: { PAD, WALK, UNITS }, city: { buildings, supportBelow }, rescue: { rescue, inDanger, impactSpeed }, film, trailer: { state: trailer, play: playStarkTrailer, prepare: prepareTrailer, start: startTrailer, stop: stopTrailer }, spiderTrailer: { state: spiderTrailer, play: playSpiderTrailer, prepare: prepareSpiderTrailer, start: startSpiderTrailer, stop: stopSpiderTrailer, timeline: SPIDER_TIMELINE }, motion: { motion, ctl, prefs: useMotionPrefs, ui: useMotionUi, recenter, startMotion }, diag };
     const [x, z] = cityPlacement("arrival").viewpoint;
     // Fresh start on every mount (cold or warm): no stale cinematic, time scale or input.
     resetRuntime(x, z);
@@ -112,14 +113,15 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
     return () => clearTimeout(id);
   }, [entry, capability]);
 
-  // Dev playback of the Iron Man trailer: `?trailer=stark` plays it once the game is in play.
+  // Dev playback of the trailers: `?trailer=stark` or `?trailer=spider` plays it once the game is in play.
   useEffect(() => {
-    if (process.env.NODE_ENV === "production" || new URLSearchParams(window.location.search).get("trailer") !== "stark") return;
+    const which = new URLSearchParams(window.location.search).get("trailer");
+    if (process.env.NODE_ENV === "production" || (which !== "stark" && which !== "spider")) return;
     let fired = false;
     return useGame.subscribe((s) => {
       if (fired || s.phase !== "play" || s.suitUi !== "none") return;
       fired = true;
-      setTimeout(() => void playStarkTrailer().catch(() => {}), 600);
+      setTimeout(() => void (which === "stark" ? playStarkTrailer() : playSpiderTrailer()).catch(() => {}), 600);
     });
   }, []);
 

@@ -50,7 +50,7 @@ export function fitModel(scene: Object3D, hero: HeroDef, human?: HumanBuild): He
 }
 
 const faces = new Map<string, Promise<Texture>>();
-function loadFace(url: string) {
+export function loadFace(url: string) {
   let p = faces.get(url);
   if (!p) {
     p = new TextureLoader().loadAsync(url).then((t) => {
@@ -66,7 +66,7 @@ function loadFace(url: string) {
 }
 
 /** Puts the baked face on the head and the matching skin tone on the body (hands, neck). */
-function applyFace(scene: Object3D, face: NonNullable<HeroDef["face"]>, map: Texture) {
+export function applyFace(scene: Object3D, face: NonNullable<HeroDef["face"]>, map: Texture) {
   scene.traverse((o) => {
     const m = o as Mesh;
     if (!m.isMesh) return;

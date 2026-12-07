@@ -11,4 +11,6 @@ export const NIGHT = {
   hemiSky: new Color("#6878b8"),
   hemiGround: new Color("#1e1b26"),
 };
+/** Live sky uniforms (shared objects, so a film grade can dim the stars). */
+export const SKY = { stars: { value: 1 } };
 export const NEON = ["#ff3df2", "#25e6ff", "#ffb020", "#7cff6b", "#ff4d6d", "#8a7dff"];

@@ -8,6 +8,7 @@ import { CityDistricts } from "./city/CityDistricts";
 import { Buildings } from "./city/Buildings";
 import { Ground, Harbor, ParkTrees, Seawall, StreetLights, SubwayEntrances, TrafficLights, WaterTowers } from "./city/Ground";
 import { NightSky } from "./city/NightSky";
+import { RoofUnits } from "./city/RoofUnits";
 import { MOON_DIR, NIGHT } from "./city/palette";
 import { Landmarks } from "./city/Landmarks";
 import { AviationLights, NeonSigns } from "./city/Signage";
@@ -29,6 +30,7 @@ import { NanoSuit } from "./suitup/NanoSuit";
 import { Wayfinding } from "./Wayfinding";
 import { DebugOverlay } from "./debug/DebugOverlay";
 import { DEBUG_ENABLED } from "./debug/diag";
+import { FilmComposer, FilmGrade, FilmProps, useFilmGrade } from "./trailer/FilmLook";
 
 export type GameQuality = { dpr: [number, number]; antialias: boolean; texScale: number; bloom: boolean };
 
@@ -55,6 +57,19 @@ function ReadyGate({ onReady }: { onReady: () => void }) {
     }
   });
   return null;
+}
+
+/** The game's post chain, or a trailer take's own (film.grade). */
+function Post({ bloom }: { bloom: boolean }) {
+  const grade = useFilmGrade();
+  if (grade) return <FilmComposer />;
+  if (!bloom) return null;
+  return (
+    <EffectComposer multisampling={0}>
+      <Bloom mipmapBlur luminanceThreshold={0.95} luminanceSmoothing={0.2} intensity={0.85} radius={0.7} />
+      <Vignette offset={0.3} darkness={0.6} />
+    </EffectComposer>
+  );
 }
 
 function Environment() {
@@ -99,6 +114,7 @@ export default function GameScene({ quality, reducedMotion, paused = false, onRe
         <TrafficLights animate={animate} />
         <SubwayEntrances />
         <WaterTowers />
+        <RoofUnits />
         <ParkTrees />
         <NeonSigns animate={animate} />
         <TimesSquare />
@@ -117,15 +133,12 @@ export default function GameScene({ quality, reducedMotion, paused = false, onRe
         <HeroAvatar key={hero.id} hero={hero} />
         <Effects hero={hero.id} />
         <HeroController />
+        <FilmGrade />
+        <FilmProps />
         {DEBUG_ENABLED && <DebugOverlay />}
         <ReadyGate onReady={onReady} />
       </MaterialsProvider>
-      {quality.bloom && (
-        <EffectComposer multisampling={0}>
-          <Bloom mipmapBlur luminanceThreshold={0.95} luminanceSmoothing={0.2} intensity={0.85} radius={0.7} />
-          <Vignette offset={0.3} darkness={0.6} />
-        </EffectComposer>
-      )}
+      <Post bloom={quality.bloom} />
     </Canvas>
   );
 }

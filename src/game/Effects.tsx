@@ -4,6 +4,7 @@ import { AdditiveBlending, BoxGeometry, Color, ConeGeometry, CylinderGeometry, t
 import { useDispose } from "@/world/scene/useDispose";
 import { rt } from "./state";
 import { body, fx } from "./fx";
+import { film } from "./film";
 import type { HeroId } from "./heroes";
 
 const UP = new Vector3(0, 1, 0);
@@ -13,6 +14,8 @@ const mid = new Vector3();
 
 /** Stretches a unit-height cylinder (centred on the origin) between two points. */
 const webEnd = new Vector3();
+
+const WEB_WHITE = new Color("#f4f7ff");
 
 function span(m: Object3D, a: Vector3, b: Vector3, radius: number) {
   dir.subVectors(b, a);
@@ -119,7 +122,10 @@ export function Effects({ hero }: { hero: HeroId }) {
         const hand = rt.mode === "swing" && rt.webHand === "left" ? body.leftHand : body.rightHand;
         const k = rt.mode === "swing" ? rt.webShot : 1;
         webEnd.copy(hand).lerp(fx.web.to, k);
-        span(web.current, hand, webEnd, k < 1 ? 0.018 : 0.025);
+        // A film take's close-ups want a fine line, not a glowing tube.
+        const fine = film.grade !== null;
+        span(web.current, hand, webEnd, fine ? 0.008 : k < 1 ? 0.018 : 0.025);
+        (web.current.material as MeshBasicMaterial).color.copy(WEB_WHITE).multiplyScalar(fine ? 0.92 : 1.6);
       }
     }
     flames.current.forEach((f, i) => {

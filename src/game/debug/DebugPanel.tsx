@@ -11,6 +11,7 @@ import { DOCK, onHelipad } from "../suitup/dock";
 import { seq } from "../suitup/seq";
 import { diag, type Overlay, OVERLAYS, setOverlay } from "./diag";
 import { playStarkTrailer } from "../trailer/starkTrailer";
+import { playSpiderTrailer } from "../trailer/spiderTrailer";
 
 const f = (n: number, d = 2) => (Number.isFinite(n) ? n.toFixed(d) : "—");
 const v3 = (x: number, y: number, z: number, d = 2) => `${f(x, d)}, ${f(y, d)}, ${f(z, d)}`;
@@ -157,6 +158,9 @@ export function DebugPanel() {
           </fieldset>
           <button type="button" className="mt-2 w-full rounded border border-lime-300/40 px-2 py-0.5" onClick={() => void playStarkTrailer().catch(() => {})}>
             Play Iron Man trailer (Esc ends)
+          </button>
+          <button type="button" className="mt-1 w-full rounded border border-lime-300/40 px-2 py-0.5" onClick={() => void playSpiderTrailer().catch(() => {})}>
+            Play Spider-Man trailer (Esc ends)
           </button>
         </>
       )}
