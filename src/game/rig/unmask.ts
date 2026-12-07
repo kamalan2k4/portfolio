@@ -7,7 +7,7 @@ import { SPIDER_PROFILE } from "./profiles";
 /**
  * Spider-Man without the mask, as Kamalan: the suit's head (the mask) is hidden, triangle by
  * triangle, wherever the suit mesh is skinned to the head, and Kamalan's own head (his baked
- * face, eyes, teeth, hair and glasses, from his avatar) rides on the suit's head bone in its
+ * face, eyes, teeth and hair, from his avatar) rides on the suit's head bone in its
  * place. The suit's neck stays and meets his.
  *
  * His avatar's head has only two expressions (mouth open, smile), so the face rig adds the
@@ -42,7 +42,7 @@ export type Unmask = {
   ready: boolean;
 };
 
-const HEAD_PARTS = ["Wolf3D_Head", "EyeLeft", "EyeRight", "Wolf3D_Teeth", "Wolf3D_Hair", "Wolf3D_Glasses"];
+const HEAD_PARTS = ["Wolf3D_Head", "EyeLeft", "EyeRight", "Wolf3D_Teeth", "Wolf3D_Hair"]; // no glasses (the user's choice)
 
 /** Rest-pose world matrix of a node in a freshly loaded (never posed) scene. */
 function restWorld(o: Object3D) {
@@ -190,7 +190,7 @@ export async function attachUnmask(spider: Object3D): Promise<Unmask> {
     const meshWorld = restWorld(src);
     const geo = src.geometry.clone();
     const extra = name === "Wolf3D_Head" ? addExpressions(geo, meshWorld, eyeL, eyeR) : [];
-    // The same materials the human hero wears: his baked face, the clear-lensed glasses.
+    // The same materials the human hero wears: his baked face.
     const m = new Mesh(geo, (src.material as MeshStandardMaterial).clone());
     m.name = name;
     if (face && human.face) applyFace(m, human.face, face);
