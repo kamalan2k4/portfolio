@@ -9,7 +9,7 @@ import { formatMonth } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Recruiter mode",
-  description: `Fast overview of ${profile.name}: summary, experience, strongest projects, skills, resume and contact.`,
+  description: `Fast overview of ${profile.name}: summary, experience, strongest projects, skills and contact.`,
   alternates: { canonical: "/recruiter" },
 };
 
@@ -22,15 +22,9 @@ export default function RecruiterPage() {
       </PageIntro>
 
       <div className="mt-8 flex flex-wrap gap-3">
-        <Link href="/resume" className="btn btn-primary">
-          View / download resume
-        </Link>
-        <a href={`mailto:${profile.email}`} className="btn btn-ghost">
+        <a href={`mailto:${profile.email}`} className="btn btn-primary">
           {profile.email}
         </a>
-        <Link href="/contact" className="btn btn-ghost">
-          Contact form
-        </Link>
         <Link href="/" className="btn btn-ghost">
           Explore the 3D world
         </Link>

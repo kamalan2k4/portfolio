@@ -19,13 +19,13 @@ content in a minute, with no 3D required.
 | District | What's there |
 |---|---|
 | Arrival Gate → **The Nexus** | Central plaza with a holographic map; fast travel and NOVA |
-| **Career Citadel** | Summary, experience, skills, education, achievements, resume |
+| **Career Citadel** | Summary, experience, skills, education, achievements |
 | **AI Research Dome** | LLM, RAG, vector search, transformer OCR and agent-evaluation exhibits |
 | **Innovation District** | Full-stack exhibits with concept art, architecture diagrams and stacks |
 | **Product City** | CSBROS, my product studio, with downloadable desktop installers |
 | **Creator Bay** | Freelance services, client work, project enquiry form |
 | **Knowledge Falls** | Waterfall reading garden linking to every blog post |
-| **Launch Terminal** | Contact form, email and profiles |
+| **Launch Terminal** | Email |
 
 Controls: **WASD** / arrows to move, drag to look, **E** to open, **M** for the map, **N** to ask NOVA. On touch screens, use the joystick and drag to look.
 The guided tour can be paused, skipped or ended at any point.
@@ -37,15 +37,15 @@ The guided tour can be paused, skipped or ended at any point.
 | Framework | Next.js 16 (App Router, Cache Components, static prerendering), React 19, TypeScript strict, Tailwind CSS 4 |
 | 3D | three.js r186 + React Three Fiber 9: procedural terrain, water shaders, instanced forest, batched architecture kit |
 | State | zustand bridge between scene and DOM; per-frame work lives in refs and the frame loop, never in React state |
-| Content | Typed data in `src/content/`, the single source for the world, pages, resume, SEO and NOVA |
+| Content | Typed data in `src/content/`, the single source for the world, pages, SEO and NOVA |
 | Performance | On-demand 3D chunk, parallel shader compile, frozen shadow map, static batching, quality profiles with FPS step-down, distance-loaded exhibit textures |
 | Accessibility | Semantic DOM UI over the canvas, native `<dialog>` panels, full keyboard support, reduced-motion cuts, a no-WebGL path |
-| Resilience | WebGL-unsupported fallback, context-loss recovery, error boundary, contact form that falls back to email |
+| Resilience | WebGL-unsupported fallback, context-loss recovery, error boundary |
 | Security | Server-only secrets, zod validation, honeypot, time-trap, rate limiting, plain-text email only |
 
 ```
 src/
-  app/            routes: home, (site)/recruiter|projects|products|services|writing|contact|resume, api/contact, SEO files
+  app/            routes: home, (site)/recruiter|projects|products|services|writing|contact, api/posts (latest blog posts), SEO files
   content/        typed portfolio data (edit here)
   components/     site UI, project cards, concept art, architecture diagrams
   world/          3D: World.tsx, scene/ (terrain, water, forest, districts, NOVA, player), hud/ (map, panels, NOVA chat)

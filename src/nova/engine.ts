@@ -13,7 +13,7 @@ export type NovaAction =
 
 export type NovaReply = { text: string; action?: NovaAction; suggestions: string[] };
 
-export const STARTER_SUGGESTIONS = ["Explore projects", "Show me your skills", "View resume", "Explore AI work", "Freelance services", "Contact Kamalan"];
+export const STARTER_SUGGESTIONS = ["Explore projects", "Show me your skills", "Your experience", "Explore AI work", "Freelance services", "Contact Kamalan"];
 
 type Intent = { id: string; keywords: string[]; reply: () => NovaReply };
 
@@ -24,7 +24,7 @@ const intents: Intent[] = [
     id: "greet",
     keywords: ["hi", "hello", "hey", "yo", "namaste", "morning", "evening"],
     reply: () => ({
-      text: `Hi! I'm NOVA. I can walk you to any part of ${profile.shortName}'s world, summarise his work, or open his resume. What would you like to see?`,
+      text: `Hi! I'm NOVA. I can walk you to any part of ${profile.shortName}'s world, summarise his work, or tell you how to reach him. What would you like to see?`,
       suggestions: STARTER_SUGGESTIONS,
     }),
   },
@@ -39,7 +39,7 @@ const intents: Intent[] = [
   {
     id: "about",
     keywords: ["about", "who is", "summary", "introduce", "yourself", "background"],
-    reply: () => ({ text: profile.summary, action: { type: "travel", id: "citadel" }, suggestions: ["Show me your skills", "Explore projects", "View resume"] }),
+    reply: () => ({ text: profile.summary, action: { type: "travel", id: "citadel" }, suggestions: ["Show me your skills", "Explore projects", "Your experience"] }),
   },
   {
     id: "projects",
@@ -68,7 +68,7 @@ const intents: Intent[] = [
     reply: () => ({
       text: skills.map((g) => `${g.label}: ${g.skills.slice(0, 5).join(", ")}`).join(". ") + ".",
       action: { type: "travel", id: "citadel" },
-      suggestions: ["Explore AI work", "Explore projects", "View resume"],
+      suggestions: ["Explore AI work", "Explore projects", "Your experience"],
     }),
   },
   {
@@ -77,19 +77,14 @@ const intents: Intent[] = [
     reply: () => ({
       text: experience.map((e) => `${e.role} (${e.org}), ${e.highlights[0]}`).join(" "),
       action: { type: "travel", id: "citadel" },
-      suggestions: ["View resume", "Freelance services", "Show me your skills"],
+      suggestions: ["Freelance services", "Show me your skills", "Contact Kamalan"],
     }),
-  },
-  {
-    id: "resume",
-    keywords: ["resume", "cv", "pdf", "download"],
-    reply: () => ({ text: "Here's the resume. It's a one-page view you can save as a PDF.", action: { type: "link", href: "/resume", label: "Open resume" }, suggestions: ["Contact Kamalan", "Explore projects"] }),
   },
   {
     id: "freelance",
     keywords: ["freelance", "freelancer", "hire", "hiring", "services", "service", "client", "clients", "rate", "rates", "price", "pricing", "quote", "contract", "gig"],
     reply: () => ({
-      text: `Kamalan takes on freelance work: ${list(services.map((s) => s.title.toLowerCase()))}. Client work includes VakeelSaab and the iBots operations console. Creator Bay has the enquiry form.`,
+      text: `Kamalan takes on freelance work: ${list(services.map((s) => s.title.toLowerCase()))}. Client work includes VakeelSaab and the iBots operations console. To start a project, email him.`,
       action: { type: "travel", id: "creator-bay" },
       suggestions: ["Contact Kamalan", "Tell me about VakeelSaab", "Explore projects"],
     }),
@@ -98,9 +93,9 @@ const intents: Intent[] = [
     id: "contact",
     keywords: ["contact", "email", "mail", "reach", "talk", "connect", "linkedin", "message", "touch", "call"],
     reply: () => ({
-      text: `You can email ${profile.email}, connect on LinkedIn, or use the form at the Launch Terminal.`,
+      text: `Email ${profile.email}. That's the quickest way to reach him.`,
       action: { type: "travel", id: "launch-terminal" },
-      suggestions: ["View resume", "Freelance services"],
+      suggestions: ["Freelance services", "Explore projects"],
     }),
   },
   {
@@ -109,7 +104,7 @@ const intents: Intent[] = [
     reply: () => {
       const p = products[0];
       return {
-        text: `CSBROS is Kamalan's product studio. Its first release is ${p.name} v${p.version}: ${p.tagline} It's free for Windows and macOS.`,
+        text: `CSBROS is Kamalan's product studio. Its first release is ${p.name} v${p.version}: ${p.tagline} It's a one-time ${p.price} purchase for Windows and macOS on csbros.in.`,
         action: { type: "travel", id: "product-city" },
         suggestions: ["Tell me about CSBROS Companion", "Explore projects"],
       };
@@ -119,7 +114,7 @@ const intents: Intent[] = [
     id: "blog",
     keywords: ["blog", "blogs", "write", "writing", "article", "articles", "post", "posts", "read"],
     reply: () => ({
-      text: "Kamalan writes about rendering, SOLID and low-level design, DSA patterns, React and JavaScript runtimes. Knowledge Falls links to every post.",
+      text: "Kamalan writes about AI, embedded Linux and Android, video pipelines, web engineering and DSA. Knowledge Falls lists his latest posts.",
       action: { type: "travel", id: "knowledge-falls" },
       suggestions: ["Explore projects", "Contact Kamalan"],
     }),
@@ -158,7 +153,7 @@ const intents: Intent[] = [
 const CHIP_ALIASES: Record<string, string> = {
   "explore projects": "projects",
   "show me your skills": "skills",
-  "view resume": "resume",
+  "your experience": "experience",
   "explore ai work": "ai",
   "freelance services": "freelance",
   "contact kamalan": "contact",

@@ -1,7 +1,7 @@
-import type { Post, Product, Service } from "./types";
+import type { Product, Service } from "./types";
 
-const CSBROS_RELEASE = "https://github.com/kamalan2k4/csbros-releases/releases/tag/v0.1.0";
-const CSBROS_DOWNLOAD = "https://github.com/kamalan2k4/csbros-releases/releases/download/v0.1.0";
+/** csbros.in sells and serves the app: checkout per platform, then the download and licence key. */
+const CSBROS_SITE = "https://csbros.in";
 
 export const products: Product[] = [
   {
@@ -9,24 +9,24 @@ export const products: Product[] = [
     name: "csbros companion",
     tagline: "A desktop character that reminds you to drink water.",
     description:
-      "An animated 3D character flies or swings onto your screen, hands you a glass of water, and leaves when you answer. Pick your character, set how often it visits, and pause it for the day whenever you like. It runs fully offline, with no account and no telemetry.",
-    status: "Release candidate",
+      "An animated 3D character flies or swings onto your screen, hands you a glass of water, and leaves when you answer. Pick your character, set how often it visits, and pause it for the day whenever you like. Pay once and it's yours: a licence key activates it on your computer, and after that one-time activation it works offline, with no account, subscription or ads.",
+    status: "Available",
     version: "0.1.0",
     released: "2026-10-22",
-    price: "Free",
+    price: "₹99 one-time",
     platforms: [
-      { label: "Windows", requires: "Windows 10 or 11, 64-bit", size: "108 MB", href: `${CSBROS_DOWNLOAD}/csbros-setup-0.1.0.exe` },
-      { label: "macOS", requires: "macOS 12+, Intel or Apple Silicon", size: "225 MB", href: `${CSBROS_DOWNLOAD}/csbros-0.1.0-mac.dmg` },
+      { label: "Windows", requires: "Windows 10 or 11, 64-bit", size: "108 MB", href: `${CSBROS_SITE}/buy?for=windows` },
+      { label: "macOS", requires: "macOS 12+, Intel or Apple Silicon", size: "225 MB", href: `${CSBROS_SITE}/buy?for=mac` },
     ],
     features: [
       "Characters perform live in 3D on your desktop",
       "Reminders every 30 min to 8 hours, or a custom interval",
       "Pause for today, show me now, remind me later",
       "Five-step guided setup",
-      "Offline: no account, no telemetry",
+      "Works offline after a one-time licence activation",
+      "No subscription, no ads, no account",
     ],
-    site: "https://csbros.in",
-    siteStatus: "unreachable",
+    site: CSBROS_SITE,
     media: [
       { src: "/media/csbros/app-welcome.webp", alt: "csbros companion welcome screen", width: 759, height: 953 },
       { src: "/media/csbros/app-how-it-works.webp", alt: "csbros companion explaining how a visit works", width: 759, height: 953 },
@@ -35,23 +35,7 @@ export const products: Product[] = [
   },
 ];
 
-export const csbrosReleaseUrl = CSBROS_RELEASE;
 
-export const posts: Post[] = [
-  { slug: "ssr_vs_csr_blog", title: "SSR vs CSR: The Interview Question That Made Me Rethink Rendering", summary: "Server-side vs client-side rendering: trade-offs, when each wins, and how to explain it in an interview.", topics: ["web", "rendering"] },
-  { slug: "solid_principles_blog", title: "SOLID Principles in LLD: Writing Code That Doesn't Collapse Under Pressure", summary: "A practical guide to SOLID in low-level design, with examples and code.", topics: ["design", "lld"] },
-  { slug: "top_down_vs_bottom_up", title: "Top-Down vs Bottom-Up: The Day I Finally Stopped Getting Confused", summary: "Memoisation vs tabulation in dynamic programming, explained plainly.", topics: ["dsa"] },
-  { slug: "stack_blog", title: "Stack Sorcery: NSE, NGE, PGE & PSE Explained With Drama", summary: "Monotonic stack patterns for next/previous greater and smaller elements.", topics: ["dsa"] },
-  { slug: "the_closer_mentality_blog", title: "The Harvey Specter Mindset: The Mentality Every Student Needs", summary: "Lessons on confidence and preparation, borrowed from Suits.", topics: ["career"] },
-  { slug: "hono_blog", title: "Hono: The New Hero of Web Frameworks", summary: "An introduction to Hono, the lightweight, fast, edge-ready web framework.", topics: ["backend", "runtimes"] },
-  { slug: "usestate_blog", title: "useState Hook: Your React BFF!", summary: "A beginner-friendly guide to React's useState.", topics: ["react"] },
-  { slug: "deno_blog", title: "Deno: The New Kid in Town", summary: "Deno as a modern contender in backend JavaScript.", topics: ["backend", "runtimes"] },
-  { slug: "06", title: "React Hooks: From 'What the Hook?!' to Hooked for Life", summary: "useState, useRef and useEffect without the confusion.", topics: ["react"] },
-  { slug: "05", title: "Promises in JavaScript", summary: "How promises work and how to use them well.", topics: ["javascript"] },
-  { slug: "04", title: "JavaScript Hoisting EXPOSED!", summary: "What actually gets hoisted, and why.", topics: ["javascript"] },
-  { slug: "03", title: "Mr. John Doe", summary: "A short story post from the archive.", topics: ["misc"] },
-  { slug: "02", title: "My TLE Tragedy", summary: "How string concatenation in a loop cost me a Time Limit Exceeded, and the fix.", topics: ["dsa", "performance"] },
-];
 
 export const services: Service[] = [
   {

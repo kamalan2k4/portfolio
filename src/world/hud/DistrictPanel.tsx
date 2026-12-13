@@ -1,13 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { csbrosReleaseUrl, posts, products, services } from "@/content/catalog";
+import { useEffect, useState } from "react";
+import { products, services } from "@/content/catalog";
 import { destinationById, destinations, tourOrder } from "@/content/destinations";
 import { achievements, education, experience, profile, skills } from "@/content/profile";
 import { projectBySlug, projectsIn } from "@/content/projects";
 import type { DistrictId, Project } from "@/content/types";
-import { ContactForm } from "@/components/site/ContactForm";
 import { ExternalLink } from "@/components/ui/ExternalLink";
+import type { BlogPost } from "@/lib/blog";
 import { formatMonth } from "@/lib/site";
 import { useWorld } from "../store";
 import { ProjectView } from "./ProjectView";
@@ -100,7 +101,7 @@ function DistrictBody({ id }: { id: DistrictId }) {
           <Lead>
             {id === "arrival" ? (
               <>
-                Welcome to {profile.name}&apos;s eco-park. {profile.tagline}
+                Welcome to {profile.name}&apos;s city. {profile.tagline}
               </>
             ) : (
               "The Nexus connects every district. Pick a destination and NOVA will fly you there, or take the guided tour."
@@ -110,9 +111,6 @@ function DistrictBody({ id }: { id: DistrictId }) {
             <button type="button" className="btn btn-primary" onClick={startTour}>
               Start guided tour
             </button>
-            <a href="/resume" target="_blank" className="btn btn-ghost">
-              Resume<span className="sr-only"> (opens in a new tab)</span>
-            </a>
           </div>
           <ul className="grid gap-2 sm:grid-cols-2">
             {destinations
@@ -135,11 +133,8 @@ function DistrictBody({ id }: { id: DistrictId }) {
         <div className="space-y-7">
           <Lead>{profile.summary}</Lead>
           <div className="-mt-3 flex flex-wrap gap-2">
-            <a href="/resume" target="_blank" className="btn btn-primary">
-              Open resume<span className="sr-only"> (opens in a new tab)</span>
-            </a>
-            <a href={`mailto:${profile.email}`} className="btn btn-ghost">
-              Email
+            <a href={`mailto:${profile.email}`} className="btn btn-primary">
+              Email me
             </a>
           </div>
           <section>
@@ -229,7 +224,10 @@ function DistrictBody({ id }: { id: DistrictId }) {
           </section>
           <section>
             <h3 className="mb-3 font-display text-lg font-bold">Start a project</h3>
-            <ContactForm kind="project" />
+            <p className="text-sm leading-relaxed text-stone/85">Tell me what you want to build, your timeline and a rough budget.</p>
+            <a href={`mailto:${profile.email}?subject=${encodeURIComponent("Project enquiry")}`} className="btn btn-primary mt-3">
+              Mail me about a project
+            </a>
           </section>
         </div>
       );
@@ -258,12 +256,12 @@ function DistrictBody({ id }: { id: DistrictId }) {
           <ul className="space-y-2">
             {p.platforms.map((pl) => (
               <li key={pl.label}>
-                <a href={pl.href} className="glass flex flex-col p-3 hover:border-line-strong">
-                  <span className="font-semibold">Download for {pl.label}</span>
+                <ExternalLink href={pl.href} className="glass flex flex-col p-3 hover:border-line-strong">
+                  <span className="font-semibold">Get for {pl.label} →</span>
                   <span className="text-xs text-stone-dim">
                     {pl.requires} · {pl.size}
                   </span>
-                </a>
+                </ExternalLink>
               </li>
             ))}
           </ul>
@@ -274,9 +272,6 @@ function DistrictBody({ id }: { id: DistrictId }) {
             <ExternalLink href={profile.links.csbros} className="btn btn-ghost">
               Visit csbros.in
             </ExternalLink>
-            <ExternalLink href={csbrosReleaseUrl} className="btn btn-ghost">
-              Release notes
-            </ExternalLink>
           </div>
         </div>
       );
@@ -285,17 +280,8 @@ function DistrictBody({ id }: { id: DistrictId }) {
     case "knowledge-falls":
       return (
         <>
-          <Lead>A quiet place to read. Every post opens on my live blog.</Lead>
-          <ul className="space-y-2">
-            {posts.map((p) => (
-              <li key={p.slug}>
-                <ExternalLink href={`${profile.links.blog}/posts/${p.slug}`} className="glass flex flex-col p-3 hover:border-line-strong">
-                  <span className="font-semibold leading-snug">{p.title}</span>
-                  <span className="mt-1 text-xs text-stone-dim">{p.summary}</span>
-                </ExternalLink>
-              </li>
-            ))}
-          </ul>
+          <Lead>A quiet place to read. My latest posts, each opening on the live blog.</Lead>
+          <LatestPosts />
           <p className="mt-5">
             <ExternalLink href={profile.links.blog} className="btn btn-primary">
               Open the blog
@@ -306,32 +292,45 @@ function DistrictBody({ id }: { id: DistrictId }) {
 
     case "launch-terminal":
       return (
-        <div className="space-y-6">
-          <Lead>{profile.availability}</Lead>
-          <ul className="grid grid-cols-2 gap-2">
-            <li>
-              <a href={`mailto:${profile.email}`} className="glass flex flex-col p-3 hover:border-line-strong">
-                <span className="text-xs text-stone-dim">Email</span>
-                <span className="truncate font-semibold">{profile.email}</span>
-              </a>
-            </li>
-            {(
-              [
-                ["LinkedIn", profile.links.linkedin],
-                ["GitHub", profile.links.github],
-                ["LeetCode", profile.links.leetcode],
-              ] as const
-            ).map(([label, href]) => (
-              <li key={label}>
-                <ExternalLink href={href} className="glass flex flex-col p-3 hover:border-line-strong">
-                  <span className="text-xs text-stone-dim">Profile</span>
-                  <span className="font-semibold">{label}</span>
-                </ExternalLink>
-              </li>
-            ))}
-          </ul>
-          <ContactForm kind="general" />
+        <div className="space-y-5">
+          <Lead>{profile.availability} The quickest way to reach me is email.</Lead>
+          <a href={`mailto:${profile.email}`} className="glass flex flex-col p-4 hover:border-line-strong">
+            <span className="text-xs text-stone-dim">Email</span>
+            <span className="break-all font-semibold">{profile.email}</span>
+          </a>
+          <a href={`mailto:${profile.email}`} className="btn btn-primary">
+            Mail me
+          </a>
         </div>
       );
   }
+}
+
+/** The newest posts from the live blog (via /api/posts), so new writing shows up without a deploy. */
+function LatestPosts() {
+  const [posts, setPosts] = useState<BlogPost[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/posts")
+      .then((r) => (r.ok ? r.json() : { posts: [] }))
+      .then((b: { posts?: BlogPost[] }) => live && setPosts(b.posts ?? []))
+      .catch(() => live && setPosts([]));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (posts === null) return <p className="text-sm text-stone-dim">Loading the latest posts…</p>;
+  if (posts.length === 0) return null;
+  return (
+    <ul className="space-y-2">
+      {posts.map((p) => (
+        <li key={p.slug}>
+          <ExternalLink href={p.href} className="glass flex flex-col p-3 hover:border-line-strong">
+            <span className="font-semibold leading-snug">{p.title}</span>
+            {p.subtitle && <span className="mt-1 text-xs text-stone-dim">{p.subtitle}</span>}
+          </ExternalLink>
+        </li>
+      ))}
+    </ul>
+  );
 }

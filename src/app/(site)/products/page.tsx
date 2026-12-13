@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { csbrosReleaseUrl, products } from "@/content/catalog";
+import { products } from "@/content/catalog";
 import { ExternalLink } from "@/components/ui/ExternalLink";
 import { PageIntro } from "@/components/ui/Section";
 
 export const metadata: Metadata = {
   title: "Products · CSBROS",
-  description: "CSBROS is Kamalan C S's product studio. Its first release is csbros companion, a 3D desktop hydration companion for Windows and macOS.",
+  description: "CSBROS is Kamalan C S's product studio. Its first release is csbros companion, a 3D desktop hydration companion for Windows and macOS, sold on csbros.in.",
   alternates: { canonical: "/products" },
 };
 
@@ -56,32 +56,25 @@ export default function ProductsPage() {
               ))}
             </ul>
 
-            <h3 className="mt-8 font-display text-lg font-bold">Download</h3>
+            <h3 className="mt-8 font-display text-lg font-bold">Get csbros companion</h3>
             <ul className="mt-3 grid gap-3 sm:grid-cols-2">
               {p.platforms.map((pl) => (
                 <li key={pl.label}>
-                  <a href={pl.href} className="glass flex flex-col p-4 hover:border-line-strong">
-                    <span className="font-semibold">Download for {pl.label}</span>
+                  <ExternalLink href={pl.href} className="glass flex h-full flex-col p-4 hover:border-line-strong">
+                    <span className="font-semibold">Get for {pl.label} →</span>
                     <span className="text-sm text-stone-dim">
                       {pl.requires} · {pl.size}
                     </span>
-                  </a>
+                  </ExternalLink>
                 </li>
               ))}
             </ul>
             <p className="mt-4 text-sm text-stone-dim">
-              Installers are unsigned, so your OS will ask you to confirm the first launch.{" "}
-              <ExternalLink href={csbrosReleaseUrl} className="link">
-                Release notes
+              {p.price}. Checkout, your licence key and the download are on{" "}
+              <ExternalLink href={p.site} className="link">
+                csbros.in
               </ExternalLink>
-              {p.siteStatus === "live" && (
-                <>
-                  {" · "}
-                  <ExternalLink href={p.site} className="link">
-                    csbros.in
-                  </ExternalLink>
-                </>
-              )}
+              .
             </p>
             <p className="mt-6">
               <Link href={`/projects/${p.projectSlug}`} className="link">

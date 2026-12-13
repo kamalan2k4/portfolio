@@ -77,7 +77,7 @@ export const achievements: Achievement[] = [
   },
   { title: "Hackathon finalist", detail: "PSG iTech / SAP HackFest 2025" },
   { title: "Shipped a desktop product", detail: "CSBROS Companion v0.1.0 for Windows and macOS" },
-  { title: "Technical writer", detail: "13 deep-dives on rendering, LLD, DSA patterns and runtimes", href: "https://blogs-of-kamal.vercel.app" },
+  { title: "Technical writer", detail: "Deep-dives on AI, embedded Linux and Android, video pipelines, web engineering and DSA", href: "https://blogs-of-kamal.vercel.app" },
 ];
 
 export const skills: SkillGroup[] = [

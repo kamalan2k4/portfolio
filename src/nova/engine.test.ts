@@ -15,7 +15,7 @@ describe("NOVA engine", () => {
     expect(respond("What AI / RAG work have you done?").action).toEqual({ type: "travel", id: "ai-dome" });
     expect(respond("can I hire you for a freelance gig").action).toEqual({ type: "travel", id: "creator-bay" });
     expect(respond("how do I contact him?").action).toEqual({ type: "travel", id: "launch-terminal" });
-    expect(respond("download your CV").action).toMatchObject({ type: "link", href: "/resume" });
+    expect(respond("what is his career history").action).toEqual({ type: "travel", id: "citadel" });
     expect(respond("give me a guided tour").action).toEqual({ type: "tour" });
   });
 

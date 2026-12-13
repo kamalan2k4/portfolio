@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { services } from "@/content/catalog";
 import { projects } from "@/content/projects";
-import { ContactForm } from "@/components/site/ContactForm";
+import { profile } from "@/content/profile";
 import { ProjectCard } from "@/components/project/ProjectCard";
 import { PageIntro, Section } from "@/components/ui/Section";
 
@@ -53,8 +53,14 @@ export default function ServicesPage() {
       </Section>
 
       <Section id="enquiry" eyebrow="Start a project" title="Project enquiry">
-        <div className="max-w-2xl">
-          <ContactForm kind="project" />
+        <div className="glass max-w-2xl p-6">
+          <p className="leading-relaxed text-stone/85">Tell me what you want to build, your timeline and a rough budget. I&apos;ll reply with questions or a plan, usually within a day.</p>
+          <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <a href={`mailto:${profile.email}?subject=${encodeURIComponent("Project enquiry")}`} className="btn btn-primary">
+              Mail me about a project
+            </a>
+            <span className="break-all text-sm text-stone-dim">{profile.email}</span>
+          </p>
         </div>
       </Section>
     </>

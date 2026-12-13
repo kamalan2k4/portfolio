@@ -12,7 +12,7 @@ import { CosmosCanvas } from "./CosmosCanvas";
  * The home page: a cosmic gateway into Kamalan's world.
  * Two lines of story, the title, then the energy gate. Entering plays the activation, a
  * white flash, and hands over to the dimensional fall. Everything is skippable, the site's
- * own motion and sound toggles are remembered, and recruiters get the resume, projects and
+ * own motion and sound toggles are remembered, and recruiters get the projects and
  * contact one click away at every moment.
  */
 
@@ -50,7 +50,6 @@ const setMotion = (reduced: boolean) => {
 };
 
 const QUICK = [
-  { href: "/resume", label: "Resume" },
   { href: "/projects", label: "Projects" },
   { href: "/contact", label: "Contact" },
   { href: "/recruiter", label: "Recruiter mode" },
@@ -223,7 +222,7 @@ export function UniverseGateway() {
           <h1 id="universe-title" className={`mt-2 font-display text-5xl font-bold tracking-[0.12em] sm:text-7xl md:text-8xl [@media(max-height:32rem)]:text-4xl ${step >= 5 ? anim("uv-reveal") : "opacity-0"}`}>
             <span className="uv-gradient-text">KAMALAN&apos;S UNIVERSE</span>
           </h1>
-          <p className="sr-only">Portfolio of Kamalan C S, software engineer: full-stack, AI and cloud. Explore it as a playable 3D world, or use the quick links for the resume, projects and contact.</p>
+          <p className="sr-only">Portfolio of Kamalan C S, software engineer: full-stack, AI and cloud. Explore it as a playable 3D world, or use the quick links for projects and contact.</p>
           <p className={`mt-5 text-base text-white/70 sm:text-lg [@media(max-height:32rem)]:mt-2 [@media(max-height:32rem)]:text-sm ${step >= 6 ? anim("uv-line-in") : "opacity-0"}`}>Brace yourself. You&apos;re about to enter my world.</p>
           <div className={`relative mx-auto mt-10 w-fit sm:mt-12 [@media(max-height:32rem)]:mt-4 ${step >= 7 ? anim("uv-line-in") : "pointer-events-none opacity-0"}`}>
             <div className={activating ? "uv-implode-run" : ""}>

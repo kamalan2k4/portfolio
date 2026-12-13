@@ -118,12 +118,9 @@ export type Product = {
   platforms: { label: string; requires: string; size: string; href: string }[];
   features: string[];
   site: string;
-  siteStatus: "live" | "unreachable";
   media: { src: string; alt: string; width: number; height: number }[];
   projectSlug: string;
 };
-
-export type Post = { slug: string; title: string; summary: string; topics: string[] };
 
 export type Service = { id: string; title: string; summary: string; deliverables: string[]; stack: string[] };
 

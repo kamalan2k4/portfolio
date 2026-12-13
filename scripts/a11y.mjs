@@ -14,7 +14,7 @@ async function audit(label, include) {
   console.log(`${violations.length ? "✗" : "✓"} ${label}${violations.length ? "" : " — no violations"}`);
   for (const v of violations) console.log(`    [${v.impact}] ${v.id}: ${v.help} (${v.nodes.length}) e.g. ${v.nodes[0].target.join(" ")}`);
 }
-for (const path of ["/", "/recruiter", "/projects", "/projects/vinathi", "/projects/csbros-companion", "/products", "/services", "/writing", "/contact", "/resume", "/does-not-exist"]) {
+for (const path of ["/", "/recruiter", "/projects", "/projects/vinathi", "/projects/csbros-companion", "/products", "/services", "/writing", "/contact", "/does-not-exist"]) {
   await page.goto(base + path, { waitUntil: "networkidle" });
   await audit(path);
 }
