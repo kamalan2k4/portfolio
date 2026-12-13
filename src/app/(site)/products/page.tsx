@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function ProductsPage() {
   return (
     <>
-      <PageIntro eyebrow="Product City" title="CSBROS: tech and digital creations">
+      <PageIntro eyebrow="Products" title="CSBROS: tech and digital creations">
         <p>CSBROS is my product studio, where I design, build and ship my own software, from the 3D engine and onboarding to the installers and the release pipeline.</p>
       </PageIntro>
 

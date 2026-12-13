@@ -6,11 +6,11 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://kamalan-cs
 export const SITE_NAME = `${profile.name} · Portfolio`;
 
 export const SITE_DESCRIPTION =
-  "Kamalan C S is a software engineer and freelancer building full-stack products, AI/RAG systems and cloud-deployed apps. Explore the 3D portfolio or open quick recruiter mode.";
+  "Kamalan C S is a software engineer and freelancer building full-stack products, AI/RAG systems and cloud-deployed apps. Explore the 3D portfolio or read the quick overview.";
 
 export const nav = [
   { href: "/", label: "World" },
-  { href: "/recruiter", label: "Recruiter mode" },
+  { href: "/about", label: "About" },
   { href: "/projects", label: "Projects" },
   { href: "/products", label: "Products" },
   { href: "/services", label: "Freelance" },

@@ -535,39 +535,6 @@ export const projects: Project[] = [
     live: "https://stackup-hackathon-dna-coverter-api.vercel.app",
   },
   {
-    slug: "stackup-nexus",
-    title: "StackUp Nexus",
-    codename: "Library management platform",
-    tagline: "Library management on Next.js, Postgres and Redis, with role-based admin, automated due-date emails and PDF receipts.",
-    district: "innovation",
-    featured: false,
-    origin: "lab",
-    categories: ["full-stack", "cloud"],
-    year: 2025,
-    accent: "#e6c79c",
-    visual: "dashboard",
-    vision: "A library that runs itself: approvals, reminders and receipts all automated.",
-    problem: "Manual borrowing workflows and missed due dates.",
-    solution: "Next.js with Drizzle on Neon Postgres, Upstash Redis caching and rate limiting, QStash workflows and Resend emails, plus an admin panel.",
-    highlights: ["Upstash rate limiting and caching", "Scheduled reminder workflows", "Admin approvals and roles"],
-    architecture: {
-      nodes: [
-        { id: "ui", label: "Next.js", lane: 0 },
-        { id: "redis", label: "Upstash Redis", lane: 1 },
-        { id: "wf", label: "QStash workflows", lane: 2 },
-        { id: "db", label: "Neon Postgres", lane: 3 },
-        { id: "mail", label: "Resend", lane: 3 },
-      ],
-      edges: [
-        { from: "ui", to: "redis" },
-        { from: "ui", to: "db" },
-        { from: "wf", to: "mail" },
-      ],
-    },
-    stack: ["Next.js", "TypeScript", "Drizzle", "PostgreSQL", "Upstash", "Resend"],
-    role: ["Build-along, extended"],
-  },
-  {
     slug: "nestmakers",
     title: "NestMakers",
     codename: "Home-design studio website",
@@ -640,14 +607,6 @@ export const projects: Project[] = [
   },
 ];
 
-export const lab = [
-  { title: "Netflix-GPT", note: "GPT-powered movie discovery with Redux and Firebase auth", href: "https://github.com/kamalan2k4/netflix-gpt" },
-  { title: "Promptopia", note: "Prompt-sharing app with NextAuth and MongoDB", href: "https://github.com/kamalan2k4/promptopia" },
-  { title: "GSAP gaming site", note: "Scroll-driven animation showcase", href: "https://gaming-site-seven.vercel.app" },
-  { title: "Next.js calculator", note: "Small Next.js UI exercise", href: "https://next-js-calci.vercel.app" },
-  { title: "Three.js experiments", note: "Early WebGL scene studies", href: "https://github.com/kamalan2k4/threejs" },
-  { title: "DSA in Java", note: "500-file solutions archive", href: "https://github.com/kamalan2k4/Leetcode-problems-DSA" },
-];
 
 export const projectBySlug = (slug: string) => projects.find((p) => p.slug === slug);
 export const projectsIn = (district: Project["district"]) => projects.filter((p) => p.district === district);

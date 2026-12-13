@@ -5,7 +5,6 @@ import { detectCapability, type Prefs, readPrefs, writePrefs } from "@/world/qua
 import { destinationById, destinations } from "@/content/destinations";
 import type { DistrictId } from "@/content/types";
 import { DistrictPanel } from "@/world/hud/DistrictPanel";
-import { NovaPanel } from "@/world/hud/NovaPanel";
 import { Sheet, SheetHeader } from "@/world/hud/Sheet";
 import { useWorld } from "@/world/store";
 import { cityPlacement } from "../city/CityDistricts";
@@ -21,22 +20,12 @@ import { SuitUi } from "./SuitUi";
 import { FallDown, FallPrompt } from "./FallHud";
 import { SuitupHud } from "./SuitupHud";
 import { HeroHud } from "./HeroHud";
-import { MusicPlayer } from "./MusicPlayer";
 import { MotionLayer, MotionSettings } from "./MotionUi";
 
 const btn = "btn btn-ghost min-h-11 gap-2 bg-black/50 px-3 backdrop-blur-md sm:px-4";
 
-/** The HUD, plus the music player, which stays mounted (and playing) through cinematics. */
 export function GameHud(props: { touch: boolean; onExit: () => void; teleport: (id: DistrictId) => void }) {
-  const phase = useGame((s) => s.phase);
-  const seq = useGame((s) => s.seq);
-  const overlay = useWorld((s) => s.overlay);
-  return (
-    <>
-      <HudBody {...props} />
-      {(phase === "play" || phase === "landing") && <MusicPlayer visible={phase === "play" && !seq && overlay === "none"} />}
-    </>
-  );
+  return <HudBody {...props} />;
 }
 
 function HudBody({ touch, onExit, teleport }: { touch: boolean; onExit: () => void; teleport: (id: DistrictId) => void }) {
@@ -90,9 +79,6 @@ function HudBody({ touch, onExit, teleport }: { touch: boolean; onExit: () => vo
           <button type="button" className={btn} onClick={() => open("map")}>
             Map
           </button>
-          <button type="button" className={btn} onClick={() => open("nova")}>
-            NOVA
-          </button>
           <SoundToggle className={`${btn} w-11 justify-center px-0`} />
           <button type="button" className={touch ? `${btn} w-11 justify-center px-0` : `${btn} hidden sm:inline-flex`} onClick={() => open("help")}>
             {touch ? "⚙" : "?"}
@@ -107,7 +93,6 @@ function HudBody({ touch, onExit, teleport }: { touch: boolean; onExit: () => vo
       {!touch && suitUi === "none" && <Prompts />}
       <SuitUi />
       <DistrictPanel />
-      <NovaPanel />
       <CityMap teleport={teleport} />
       <GameHelp touch={touch} />
     </>
@@ -362,7 +347,7 @@ function CityMap({ teleport }: { teleport: (id: DistrictId) => void }) {
           })}
           <div ref={me} aria-hidden className="pointer-events-none absolute h-0 w-0 border-x-[7px] border-b-[14px] border-x-transparent border-b-white" />
         </div>
-        <ul className="space-y-1" aria-label="Districts">
+        <ul className="space-y-1" aria-label="Places">
           {destinations.map((d) => (
             <li key={d.id}>
               <button type="button" onClick={() => go(d.id)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-white/5">
@@ -432,7 +417,7 @@ function GameHelp({ touch }: { touch: boolean }) {
         <Settings />
         {touch && <MotionSettings />}
         {touch ? (
-          <p>Left stick to move (push all the way to sprint). Drag anywhere to look. The buttons on the right change with your hero: jump or swing, attack, fly up and down, drive, and open districts. With motion controls on, tilt the phone to steer, fly and swing.</p>
+          <p>Left stick to move (push all the way to sprint). Drag anywhere to look. The buttons on the right change with your hero: jump or swing, attack, fly up and down, drive, and open portfolio sections. With motion controls on, tilt the phone to steer, fly and swing.</p>
         ) : (
           <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2">
             {hero.controls.map(([k, v]) => (
@@ -445,7 +430,7 @@ function GameHelp({ touch }: { touch: boolean }) {
             ))}
           </dl>
         )}
-        <p className="text-stone-dim">Every portfolio district is a plaza in the city. Walk onto it and open it, or use the map to travel instantly.</p>
+        <p className="text-stone-dim">Every part of the portfolio is a plaza in the city. Walk onto it and open it, or use the map to travel instantly.</p>
       </div>
     </Sheet>
   );

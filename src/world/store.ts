@@ -3,13 +3,13 @@ import { tourOrder } from "@/content/destinations";
 import type { DistrictId } from "@/content/types";
 import type { QualityLevel } from "./quality";
 
-export type Overlay = "none" | "map" | "panel" | "nova" | "help";
+export type Overlay = "none" | "map" | "panel" | "help";
 
 type WorldState = {
   quality: QualityLevel;
   reducedMotion: boolean;
   ready: boolean;
-  /** Tooling: hides HUD and NOVA for capturing the hero poster (`/?poster=1#explore`). */
+  /** Tooling: hides the HUD for capturing the hero poster (`/?poster=1#explore`). */
   poster: boolean;
   /** The browser dropped the WebGL context (GPU reset, backgrounded tab on mobile). */
   contextLost: boolean;

@@ -2,7 +2,8 @@
  * Site-wide sound: every effect is synthesised with WebAudio (no audio files to download or
  * license). Five buses keep the mix gentle and consistent: UI ticks are the quietest, impacts
  * the loudest. Browsers only allow audio after a user gesture, so the context is created on
- * the first click/keypress. The on/off choice is remembered.
+ * the first click/keypress. Sound starts muted for every visitor; turning it on with the speaker
+ * button is remembered.
  */
 
 export type Bus = "ui" | "ambience" | "heroes" | "vehicles" | "impacts" | "music";
@@ -19,15 +20,16 @@ type Engine = {
 
 let engine: Engine | null = null;
 /** Master switch. Off: every sfx, loop and music call is a no-op and no sound UI is shown. */
-export const SOUND_ON = false;
-let enabled = true;
+export const SOUND_ON = true;
+/** Muted by default: only an explicit "on" (the visitor pressed the speaker) turns sound on. */
+let enabled = false;
 const listeners = new Set<(on: boolean) => void>();
 
 if (typeof window !== "undefined") {
   try {
-    enabled = window.localStorage.getItem(STORE_KEY) !== "off";
+    enabled = window.localStorage.getItem(STORE_KEY) === "on";
   } catch {
-    enabled = true;
+    enabled = false;
   }
 }
 
@@ -63,7 +65,6 @@ function create(): Engine | null {
 
 /** Creates/resumes the audio context. Call from a user gesture (click, key). */
 export function unlockSound() {
-  // Sound is switched off site-wide (the owner's choice): no audio context is ever created.
   if (!SOUND_ON) return;
   if (!engine) engine = create();
   if (engine && engine.ctx.state === "suspended") void engine.ctx.resume();

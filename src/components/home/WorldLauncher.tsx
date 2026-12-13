@@ -100,8 +100,8 @@ export function LaunchFallback({ mode }: { mode: LaunchMode }) {
   return (
     <p role="alert" className="w-full text-sm text-amber">
       {mode.state === "unsupported" ? "Your browser or device can't run the 3D world (WebGL 2 is unavailable)." : "The 3D world couldn't start on this device."}{" "}
-      <a className="link" href="/recruiter">
-        Open recruiter mode
+      <a className="link" href="/about">
+        Read about me
       </a>{" "}
       for everything in text.
     </p>

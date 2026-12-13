@@ -157,7 +157,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
     [],
   );
 
-  // NOVA and district panels request travel through the shared world store.
+  // Panels and the map request travel through the shared world store.
   useEffect(
     () =>
       useWorld.subscribe((s, prev) => {
@@ -183,10 +183,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
       }
       if (useGame.getState().suitUi !== "none") return;
       if (e.code === "KeyM") w.openOverlay("map");
-      else if (e.code === "KeyN") {
-        e.preventDefault();
-        w.openOverlay("nova");
-      } else if (e.code === "KeyH") w.openOverlay("help");
+      else if (e.code === "KeyH") w.openOverlay("help");
     };
     window.addEventListener("keydown", down);
     const unsub = useWorld.subscribe((s, prev) => {

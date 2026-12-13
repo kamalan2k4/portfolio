@@ -5,18 +5,21 @@ import { featuredProjects } from "@/content/projects";
 import { ProjectCard } from "@/components/project/ProjectCard";
 import { ExternalLink } from "@/components/ui/ExternalLink";
 import { PageIntro, Section } from "@/components/ui/Section";
+import { getLeetCodeStats, leetCodeDetail, leetCodeTitle } from "@/lib/leetcode";
 import { formatMonth } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Recruiter mode",
-  description: `Fast overview of ${profile.name}: summary, experience, strongest projects, skills and contact.`,
-  alternates: { canonical: "/recruiter" },
+  title: "About",
+  description: `About ${profile.name}: summary, experience, strongest projects, skills and contact.`,
+  alternates: { canonical: "/about" },
 };
 
-export default function RecruiterPage() {
+export default async function AboutPage() {
+  const lc = await getLeetCodeStats();
+  const proof = [{ title: leetCodeTitle(lc), detail: leetCodeDetail(lc), href: profile.links.leetcode }, ...achievements];
   return (
     <>
-      <PageIntro eyebrow="Recruiter mode · 60-second read" title={`${profile.name} — ${profile.title}`}>
+      <PageIntro eyebrow="About" title={`${profile.name} — ${profile.title}`}>
         <p>{profile.summary}</p>
         <p className="mt-4 text-base text-aqua">{profile.availability}</p>
       </PageIntro>
@@ -104,7 +107,7 @@ export default function RecruiterPage() {
 
         <Section id="achievements" eyebrow="Proof" title="Achievements">
           <ul className="space-y-3">
-            {achievements.map((a) => (
+            {proof.map((a) => (
               <li key={a.title} className="glass flex flex-col p-4">
                 <span className="font-semibold">
                   {a.href ? (

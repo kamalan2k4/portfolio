@@ -4,9 +4,9 @@ import type { Destination, DistrictId } from "./types";
 export const destinations: Destination[] = [
   {
     id: "arrival",
-    name: "Arrival Gate",
+    name: "Arrival",
     short: "Start",
-    description: "The overlook where every visit begins.",
+    description: "Where every visit begins.",
     position: [0, 46],
     viewpoint: [0, 62],
     lookHeight: 5,
@@ -16,9 +16,9 @@ export const destinations: Destination[] = [
   },
   {
     id: "nexus",
-    name: "The Nexus",
-    short: "Nexus",
-    description: "Central plaza: the world map, NOVA and quick links to every district.",
+    name: "City centre",
+    short: "Centre",
+    description: "Quick links to every part of the portfolio.",
     position: [0, 0],
     viewpoint: [0, 18],
     route: "/",
@@ -27,19 +27,19 @@ export const destinations: Destination[] = [
   },
   {
     id: "citadel",
-    name: "Career Citadel",
-    short: "Career",
+    name: "About",
+    short: "About",
     description: "Summary, experience, education, skills and achievements.",
     position: [0, -40],
     viewpoint: [4, -22],
     lookHeight: 10,
-    route: "/recruiter",
+    route: "/about",
     accent: "#e9e2cf",
     icon: "tower",
   },
   {
     id: "ai-dome",
-    name: "AI Research Dome",
+    name: "AI projects",
     short: "AI",
     description: "LLMs, RAG, vector search, computer vision and agent evaluation.",
     position: [32, -26],
@@ -50,9 +50,9 @@ export const destinations: Destination[] = [
   },
   {
     id: "innovation",
-    name: "Innovation District",
+    name: "Projects",
     short: "Projects",
-    description: "Full-stack exhibits: architecture, stack and how each project was built.",
+    description: "Full-stack projects: architecture, stack and how each one was built.",
     position: [42, 6],
     viewpoint: [26, 8],
     route: "/projects#innovation",
@@ -61,9 +61,9 @@ export const destinations: Destination[] = [
   },
   {
     id: "product-city",
-    name: "Product City",
-    short: "CSBROS",
-    description: "CSBROS, Kamalan's product studio, and its shipped desktop app.",
+    name: "Products",
+    short: "Products",
+    description: "CSBROS, my product studio, and its desktop app.",
     position: [30, 34],
     viewpoint: [18, 24],
     route: "/products",
@@ -72,9 +72,9 @@ export const destinations: Destination[] = [
   },
   {
     id: "creator-bay",
-    name: "Creator Bay",
+    name: "Freelance",
     short: "Freelance",
-    description: "Freelance services, client work and project enquiries.",
+    description: "Freelance services and client work.",
     position: [-32, 30],
     viewpoint: [-20, 20],
     route: "/services",
@@ -83,9 +83,9 @@ export const destinations: Destination[] = [
   },
   {
     id: "knowledge-falls",
-    name: "Knowledge Falls",
-    short: "Blog",
-    description: "A waterfall reading garden linking to Kamalan's technical blog.",
+    name: "Writing",
+    short: "Writing",
+    description: "My latest blog posts.",
     position: [-44, -14],
     viewpoint: [-28, -6],
     route: "/writing",
@@ -94,9 +94,9 @@ export const destinations: Destination[] = [
   },
   {
     id: "launch-terminal",
-    name: "Launch Terminal",
+    name: "Contact",
     short: "Contact",
-    description: "Email and profiles.",
+    description: "Email me.",
     position: [-26, -40],
     viewpoint: [-16, -26],
     route: "/contact",
@@ -107,7 +107,7 @@ export const destinations: Destination[] = [
 
 export const destinationById = (id: DistrictId) => destinations.find((d) => d.id === id)!;
 
-/** Default tour order. */
+/** Default order (map listing). */
 export const tourOrder: DistrictId[] = [
   "nexus",
   "citadel",

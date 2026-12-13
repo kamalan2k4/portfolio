@@ -1,7 +1,7 @@
 // Crawls rendered pages, collects every href and verifies it resolves.
 // Usage: node scripts/check-links.mjs <baseUrl>
 const base = process.argv[2];
-const pages = ["/", "/recruiter", "/projects", "/products", "/services", "/writing", "/contact"];
+const pages = ["/", "/about", "/projects", "/products", "/services", "/writing", "/contact"];
 const html = await Promise.all(pages.map(async (p) => [p, await (await fetch(base + p)).text()]));
 for (const [, h] of html) for (const m of h.matchAll(/href="(\/projects\/[^"#]+)"/g)) if (!pages.includes(m[1])) pages.push(m[1]);
 const links = new Map();

@@ -7,7 +7,7 @@ export const profile: Profile = {
   roles: ["Full-Stack Engineer", "AI / RAG Engineer", "Cloud & DevOps", "Freelance Product Builder"],
   tagline: "I design and ship full-stack products end to end: interfaces, APIs, data, AI pipelines and the infrastructure that runs them.",
   summary:
-    "Software engineer who builds across the whole stack. I've shipped a cross-platform 3D desktop app with automated release pipelines, an AI interview coach driven by an adaptive learning engine and scheduled cloud functions, retrieval-augmented assistants over vector databases, and production-style platforms in Spring Boot, Node.js and Next.js. I freelance for clients who need a product built properly, and I work through problems with a strong algorithms foundation: 475+ LeetCode problems solved.",
+    "Software engineer who builds across the whole stack. I've shipped a cross-platform 3D desktop app with automated release pipelines, an AI interview coach driven by an adaptive learning engine and scheduled cloud functions, retrieval-augmented assistants over vector databases, and production-style platforms in Spring Boot, Node.js and Next.js. I freelance for clients who need a product built properly, and I work through problems with a strong algorithms foundation built on daily LeetCode practice.",
   location: "Coimbatore, Tamil Nadu, India",
   email: "cskamalan@gmail.com",
   phone: "+91 7339514400",
@@ -69,14 +69,11 @@ export const education: Education[] = [
   },
 ];
 
+/** The LeetCode achievement is added live (src/lib/leetcode.ts), so its numbers are always current. */
 export const achievements: Achievement[] = [
-  {
-    title: "475+ LeetCode problems",
-    detail: "149 easy · 268 medium · 58 hard, plus a 365-day streak badge",
-    href: "https://leetcode.com/u/Tzjc9aKApH/",
-  },
   { title: "Hackathon finalist", detail: "PSG iTech / SAP HackFest 2025" },
   { title: "Shipped a desktop product", detail: "CSBROS Companion v0.1.0 for Windows and macOS" },
+  { title: "Java DSA archive", detail: "My LeetCode solutions in Java, each with notes", href: "https://github.com/kamalan2k4/Leetcode-problems-DSA" },
   { title: "Technical writer", detail: "Deep-dives on AI, embedded Linux and Android, video pipelines, web engineering and DSA", href: "https://blogs-of-kamal.vercel.app" },
 ];
 

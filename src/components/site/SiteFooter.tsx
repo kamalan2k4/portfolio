@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { profile } from "@/content/profile";
 import { ExternalLink } from "@/components/ui/ExternalLink";
 
@@ -7,12 +6,7 @@ export function SiteFooter() {
   return (
     <footer className="mt-24 border-t border-line no-print">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-sm text-stone-dim sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>
-          © {profile.name}. Built with Next.js and Three.js.{" "}
-          <Link href="/recruiter" className="link">
-            Text-only version
-          </Link>
-        </p>
+        <p>© {profile.name}. Built with Next.js and Three.js.</p>
         <ul className="flex flex-wrap gap-x-5 gap-y-2">
           <li><ExternalLink href={links.github}>GitHub</ExternalLink></li>
           <li><ExternalLink href={links.linkedin}>LinkedIn</ExternalLink></li>

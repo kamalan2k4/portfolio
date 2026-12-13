@@ -3,12 +3,13 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { products, services } from "@/content/catalog";
-import { destinationById, destinations, tourOrder } from "@/content/destinations";
+import { destinationById, destinations } from "@/content/destinations";
 import { achievements, education, experience, profile, skills } from "@/content/profile";
 import { projectBySlug, projectsIn } from "@/content/projects";
 import type { DistrictId, Project } from "@/content/types";
 import { ExternalLink } from "@/components/ui/ExternalLink";
 import type { BlogPost } from "@/lib/blog";
+import { type LeetCodeStats, leetCodeDetail, leetCodeTitle } from "@/lib/leetcode-format";
 import { formatMonth } from "@/lib/site";
 import { useWorld } from "../store";
 import { ProjectView } from "./ProjectView";
@@ -35,32 +36,9 @@ export function DistrictPanel() {
             onBack={project ? () => useWorld.getState().openPanel(d.id) : undefined}
           />
           <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5">{project ? <ProjectView project={project} /> : <DistrictBody id={d.id} />}</div>
-          <TourFooter />
         </>
       )}
     </Sheet>
-  );
-}
-
-function TourFooter() {
-  const tour = useWorld((s) => s.tour);
-  const step = useWorld((s) => s.stepTour);
-  if (!tour.active) return null;
-  const last = tour.index >= tourOrder.length - 1;
-  return (
-    <footer className="flex items-center justify-between gap-3 border-t border-line px-5 py-3">
-      <button type="button" className="btn btn-ghost" onClick={() => step(-1)} disabled={tour.index === 0}>
-        Previous stop
-      </button>
-      <button type="button" className="btn btn-primary" onClick={() => {
-          if (!last) return step(1);
-          useWorld.getState().stopTour();
-          useWorld.getState().closeOverlay();
-        }}
-      >
-        {last ? "Finish tour" : "Next stop →"}
-      </button>
-    </footer>
   );
 }
 
@@ -77,7 +55,7 @@ function ProjectList({ items, district }: { items: Project[]; district: District
             </span>
             {p.codename && <span className="text-sm text-stone-dim">{p.codename}</span>}
             <span className="text-sm leading-relaxed text-stone/80">{p.tagline}</span>
-            <span className="mt-1 text-sm text-aqua group-hover:underline">Open exhibit →</span>
+            <span className="mt-1 text-sm text-aqua group-hover:underline">View project →</span>
           </button>
         </li>
       ))}
@@ -91,7 +69,6 @@ function Lead({ children }: { children: React.ReactNode }) {
 
 function DistrictBody({ id }: { id: DistrictId }) {
   const travelTo = useWorld((s) => s.travelTo);
-  const startTour = useWorld((s) => s.startTour);
 
   switch (id) {
     case "arrival":
@@ -104,14 +81,9 @@ function DistrictBody({ id }: { id: DistrictId }) {
                 Welcome to {profile.name}&apos;s city. {profile.tagline}
               </>
             ) : (
-              "The Nexus connects every district. Pick a destination and NOVA will fly you there, or take the guided tour."
+              "Every part of my portfolio is a short trip from here. Pick one to travel there."
             )}
           </Lead>
-          <div className="mb-6 flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary" onClick={startTour}>
-              Start guided tour
-            </button>
-          </div>
           <ul className="grid gap-2 sm:grid-cols-2">
             {destinations
               .filter((x) => x.id !== "arrival" && x.id !== id)
@@ -187,6 +159,7 @@ function DistrictBody({ id }: { id: DistrictId }) {
           <section>
             <h3 className="font-display text-lg font-bold">Achievements</h3>
             <ul className="mt-2 space-y-2 text-sm">
+              <LeetCodeLine />
               {achievements.map((a) => (
                 <li key={a.title}>
                   <b>{a.title}</b> <span className="text-stone-dim">· {a.detail}</span>
@@ -332,5 +305,26 @@ function LatestPosts() {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The LeetCode achievement with live numbers (via /api/leetcode); hidden until they arrive. */
+function LeetCodeLine() {
+  const [lc, setLc] = useState<LeetCodeStats | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/leetcode")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: LeetCodeStats | null) => live && b && setLc(b))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!lc) return null;
+  return (
+    <li>
+      <b>{leetCodeTitle(lc)}</b> <span className="text-stone-dim">· {leetCodeDetail(lc)}</span>
+    </li>
   );
 }

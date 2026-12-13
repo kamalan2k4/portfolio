@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   env: { APP_VERSION: appVersion() },
+  // "Recruiter mode" became the About page.
+  async redirects() {
+    return [{ source: "/recruiter", destination: "/about", permanent: true }];
+  },
   turbopack: {
     rules: {
       "*.css": {

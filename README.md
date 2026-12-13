@@ -2,54 +2,44 @@
 
 **Live:** https://kamalan-cs.vercel.app · **Contact:** [cskamalan@gmail.com](mailto:cskamalan@gmail.com)
 
-![The eco-park world](public/media/hero/world-1600.webp)
+A portfolio you can play: a New York-style city where you land as Kamalan, Spider-Man or Iron Man, and
+each plaza holds part of my work. Every page also works as a plain website, with no 3D required.
 
-A portfolio you can walk through: a procedurally generated eco-park where each district holds part of my work.
-NOVA, a silent robot guide, answers questions and flies you anywhere. A text-first **recruiter mode** gives the same
-content in a minute, with no 3D required.
+## The city
 
-**Highlights**
-- **Lighthouse:** 100 on desktop for every page; mobile 94–98 performance with 100 accessibility, best practices and SEO
-- **Accessibility:** 0 axe-core WCAG 2.2 AA violations across all pages and in-world dialogs
-- **Load cost:** the 3D world loads only on demand (275 KB gzipped), reaches its first frame about 1 s after mount, and holds 55–60 fps on an integrated GPU with 59 draw calls
-- **Self-contained:** no external 3D models or textures, no stock images, no third-party scripts
-
-## Tour of the world
-
-| District | What's there |
+| Place | What's there |
 |---|---|
-| Arrival Gate → **The Nexus** | Central plaza with a holographic map; fast travel and NOVA |
-| **Career Citadel** | Summary, experience, skills, education, achievements |
-| **AI Research Dome** | LLM, RAG, vector search, transformer OCR and agent-evaluation exhibits |
-| **Innovation District** | Full-stack exhibits with concept art, architecture diagrams and stacks |
-| **Product City** | CSBROS, my product studio, with downloadable desktop installers |
-| **Creator Bay** | Freelance services, client work, project enquiry form |
-| **Knowledge Falls** | Waterfall reading garden linking to every blog post |
-| **Launch Terminal** | Email |
+| **About** | Summary, experience, skills, education, achievements |
+| **AI projects** | LLM, RAG, vector search, transformer OCR and agent-evaluation projects |
+| **Projects** | Full-stack projects with architecture diagrams and stacks |
+| **Products** | CSBROS, my product studio, and csbros companion (sold on csbros.in) |
+| **Freelance** | Services and client work |
+| **Writing** | My latest blog posts, pulled live from the blog |
+| **Contact** | Email |
 
-Controls: **WASD** / arrows to move, drag to look, **E** to open, **M** for the map, **N** to ask NOVA. On touch screens, use the joystick and drag to look.
-The guided tour can be paused, skipped or ended at any point.
+Controls: **WASD** / arrows to move, mouse to look, **E** to open a place, **M** for the map, **T** to change suit, **H** for help.
+On touch screens, use the joystick and drag to look. Sound is off until you turn it on.
 
 ## Engineering
 
 | Concern | Approach |
 |---|---|
 | Framework | Next.js 16 (App Router, Cache Components, static prerendering), React 19, TypeScript strict, Tailwind CSS 4 |
-| 3D | three.js r186 + React Three Fiber 9: procedural terrain, water shaders, instanced forest, batched architecture kit |
+| 3D | three.js r186 + React Three Fiber 9: procedural city, rigged heroes, suit-up cinematics, swing and flight physics |
 | State | zustand bridge between scene and DOM; per-frame work lives in refs and the frame loop, never in React state |
-| Content | Typed data in `src/content/`, the single source for the world, pages, SEO and NOVA |
-| Performance | On-demand 3D chunk, parallel shader compile, frozen shadow map, static batching, quality profiles with FPS step-down, distance-loaded exhibit textures |
+| Content | Typed data in `src/content/`, the single source for the city, pages and SEO; blog posts and LeetCode stats are fetched live and cached hourly |
+| Performance | On-demand 3D chunk, parallel shader compile, frozen shadow map, static batching, quality profiles with FPS step-down |
 | Accessibility | Semantic DOM UI over the canvas, native `<dialog>` panels, full keyboard support, reduced-motion cuts, a no-WebGL path |
 | Resilience | WebGL-unsupported fallback, context-loss recovery, error boundary |
-| Security | Server-only secrets, zod validation, honeypot, time-trap, rate limiting, plain-text email only |
 
 ```
 src/
-  app/            routes: home, (site)/recruiter|projects|products|services|writing|contact, api/posts (latest blog posts), SEO files
+  app/            routes: home, (site)/about|projects|products|services|writing|contact, api/posts (latest blog posts), SEO files
   content/        typed portfolio data (edit here)
   components/     site UI, project cards, concept art, architecture diagrams
-  world/          3D: World.tsx, scene/ (terrain, water, forest, districts, NOVA, player), hud/ (map, panels, NOVA chat)
-  nova/           deterministic dialogue engine (+ tests)
+  game/           the city game: city/, heroes, rigs, suit-up, HUD, motion controls
+  experience/     the dimensional fall into the city
+  world/          shared panels, store and scene helpers
 scripts/          visual generation, hero capture, Lighthouse, a11y, link check, 3D flow automation
 docs/             plan, performance, deployment, content guide, licensing and limitations
 ```

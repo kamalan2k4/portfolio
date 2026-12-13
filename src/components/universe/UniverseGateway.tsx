@@ -12,7 +12,7 @@ import { CosmosCanvas } from "./CosmosCanvas";
  * The home page: a cosmic gateway into Kamalan's world.
  * Two lines of story, the title, then the energy gate. Entering plays the activation, a
  * white flash, and hands over to the dimensional fall. Everything is skippable, the site's
- * own motion and sound toggles are remembered, and recruiters get the projects and
+ * own motion and sound toggles are remembered, and visitors get the projects and
  * contact one click away at every moment.
  */
 
@@ -52,7 +52,7 @@ const setMotion = (reduced: boolean) => {
 const QUICK = [
   { href: "/projects", label: "Projects" },
   { href: "/contact", label: "Contact" },
-  { href: "/recruiter", label: "Recruiter mode" },
+  { href: "/about", label: "About" },
 ];
 
 export function UniverseGateway() {
@@ -182,7 +182,7 @@ export function UniverseGateway() {
       <CosmosCanvas warp={warp} still={reduced} />
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,0.75)_100%)]" />
 
-      {/* Top bar: who this is, and the shortcuts a recruiter needs. */}
+      {/* Top bar: who this is, and the quick shortcuts. */}
       <header className={`absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 p-4 transition-opacity duration-700 sm:p-6 ${activating ? "opacity-0" : "opacity-100"}`}>
         <p className="text-sm leading-tight text-white/70">
           <span className="block font-display font-bold tracking-wide text-white">Kamalan C S</span>

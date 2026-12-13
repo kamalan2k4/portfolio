@@ -630,9 +630,11 @@ function ironShots(rawDt: number) {
 
 function wallStep(dt: number) {
   const n = rt.wallNormal;
-  // Climb with forward, shimmy sideways along the wall.
+  // Climb with forward, shimmy sideways along the wall. Right is the screen's right: the
+  // along-wall direction that points the same way as the camera's right vector.
   const side = v1.set(n.z, 0, -n.x);
-  rt.vel.set(0, ctl.move.y * 9 * (ctl.sprint ? 1.6 : 1), 0).addScaledVector(side, -ctl.move.x * 6);
+  if (side.dot(camR) < 0) side.negate();
+  rt.vel.set(0, ctl.move.y * 9 * (ctl.sprint ? 1.6 : 1), 0).addScaledVector(side, ctl.move.x * 6);
   rt.pos.addScaledVector(rt.vel, dt);
   // Stay pressed to the wall; if there is no wall any more, we reached the roof edge.
   rt.pos.addScaledVector(n, -0.08);

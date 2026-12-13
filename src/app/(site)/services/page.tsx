@@ -15,7 +15,7 @@ export default function ServicesPage() {
   const clientWork = projects.filter((p) => p.origin === "client");
   return (
     <>
-      <PageIntro eyebrow="Creator Bay" title="Freelance: I build products end to end">
+      <PageIntro eyebrow="Freelance" title="Freelance: I build products end to end">
         <p>You bring the problem. I take it from scoping through UI, API, data, AI and deployment, and hand over code your next engineer can keep building on.</p>
       </PageIntro>
 

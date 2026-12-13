@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 const [base, out] = process.argv.slice(2);
-const pages = ["/", "/recruiter", "/projects", "/projects/vinathi", "/products", "/services", "/writing", "/contact"];
+const pages = ["/", "/about", "/projects", "/projects/vinathi", "/products", "/services", "/writing", "/contact"];
 const rows = [];
 for (const preset of ["mobile", "desktop"]) {
   for (const p of pages) {

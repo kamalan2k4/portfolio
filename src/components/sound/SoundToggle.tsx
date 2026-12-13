@@ -5,8 +5,7 @@ import { onSoundChange, setSoundEnabled, SOUND_ON, soundEnabled } from "@/lib/so
 
 /** Speaker button: sound on/off for the whole site (remembered). */
 export function SoundToggle({ className = "" }: { className?: string }) {
-  const on = useSyncExternalStore(onSoundChange, soundEnabled, () => true);
-  // Sound is off site-wide, so there is nothing to toggle.
+  const on = useSyncExternalStore(onSoundChange, soundEnabled, () => false);
   if (!SOUND_ON) return null;
   return (
     <button type="button" aria-pressed={on} aria-label={on ? "Mute sound" : "Turn sound on"} title={on ? "Sound on" : "Sound off"} onClick={() => setSoundEnabled(!on)} className={className}>

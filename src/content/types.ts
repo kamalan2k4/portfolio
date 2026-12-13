@@ -1,6 +1,6 @@
 /**
  * Content model. Everything visible on the site — 3D world, DOM panels,
- * the no-WebGL pages, SEO and NOVA's answers — is derived from these types.
+ * the no-WebGL pages, and SEO — is derived from these types.
  */
 
 export type DistrictId =
@@ -80,7 +80,7 @@ export type ArchEdge = { from: string; to: string; label?: string };
 
 export type ProjectCategory = "full-stack" | "ai" | "devops" | "cloud" | "mobile" | "product";
 
-export type ProjectOrigin = "personal" | "professional" | "client" | "hackathon" | "lab";
+export type ProjectOrigin = "personal" | "professional" | "client" | "hackathon";
 
 export type Project = {
   slug: string;

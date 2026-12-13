@@ -7,7 +7,6 @@ const ORIGIN: Record<Project["origin"], string> = {
   professional: "Professional work",
   client: "Client work",
   hackathon: "Hackathon",
-  lab: "Lab",
 };
 
 export function ProjectCard({ project, headingLevel = 3 }: { project: Project; headingLevel?: 2 | 3 }) {
