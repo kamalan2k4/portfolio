@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { stopMix } from "./audio";
 import type { DistrictId } from "@/content/types";
 import type { Capability } from "@/world/quality";
 import { disposeExhibitTextures } from "@/world/scene/exhibitTexture";
@@ -53,6 +54,9 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
   // Live settings (the controls sheet can change them mid-game).
   const level = useWorld((s) => s.quality);
   const reducedNow = useWorld((s) => s.reducedMotion);
+  // A panel, the map or the help sheet is open: the game is on hold (no input), so stop
+  // re-rendering it underneath; the last frame stays on screen.
+  const overlayOpen = useWorld((s) => s.overlay !== "none");
 
   useEffect(() => {
     // Dev-only inspection hook for automated play tests.
@@ -189,6 +193,8 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
     const unsub = useWorld.subscribe((s, prev) => {
       if (s.overlay !== "none" && prev.overlay === "none") {
         resetPad();
+        // Rendering pauses under the panel; silence the engine/wind loops instead of holding them.
+        stopMix();
         if (document.pointerLockElement) document.exitPointerLock();
       }
     });
@@ -217,7 +223,7 @@ export default function GameExperience({ capability, onExit, entry = "universe" 
         key={generation}
         quality={QUALITY[level]}
         reducedMotion={reducedNow}
-        paused={phase === "fall" && ready}
+        paused={(phase === "fall" && ready) || (overlayOpen && phase === "play")}
         onReady={() => setReady(true)}
         onContextLost={() => setContextLost(true)}
       />

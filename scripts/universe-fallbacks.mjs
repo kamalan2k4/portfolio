@@ -44,7 +44,7 @@ await page.waitForFunction(() => window.__hero?.game.getState().phase === "landi
 await page.keyboard.press("Escape");
 await page.waitForFunction(() => window.__hero.game.getState().suitUi === "choice", null, { timeout: 20000 });
 await page.keyboard.press("Digit1");
-await page.getByRole("button", { name: "Controls help" }).click();
+await page.getByRole("button", { name: /Controls and settings/ }).click();
 await page.getByRole("radio", { name: "Low" }).click();
 await page.getByRole("radio", { name: "Reduced" }).click();
 await page.waitForTimeout(800);

@@ -63,9 +63,12 @@ function create(): Engine | null {
   return { ctx, master, filter, buses, noise };
 }
 
-/** Creates/resumes the audio context. Call from a user gesture (click, key). */
+/**
+ * Creates/resumes the audio context. Call from a user gesture (click, key). While muted nothing
+ * is created at all, so a muted visitor's device does no audio work.
+ */
 export function unlockSound() {
-  if (!SOUND_ON) return;
+  if (!SOUND_ON || !enabled) return;
   if (!engine) engine = create();
   if (engine && engine.ctx.state === "suspended") void engine.ctx.resume();
 }
@@ -86,7 +89,11 @@ export function setSoundEnabled(on: boolean) {
     /* private mode */
   }
   if (on) unlockSound();
-  if (engine) engine.master.gain.setTargetAtTime(on ? 0.8 : 0, engine.ctx.currentTime, 0.05);
+  if (engine) {
+    engine.master.gain.setTargetAtTime(on ? 0.8 : 0, engine.ctx.currentTime, 0.05);
+    // Muted: let the fade finish, then suspend the context so the audio thread goes idle.
+    if (!on) setTimeout(() => !enabled && engine && engine.ctx.state === "running" && void engine.ctx.suspend(), 300);
+  }
   for (const l of listeners) l(on);
 }
 

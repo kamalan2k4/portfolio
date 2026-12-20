@@ -25,8 +25,7 @@ await page.waitForTimeout(2500);
 await audit("world HUD");
 for (const [label, open] of [
   ["world: map", () => page.keyboard.press("KeyM")],
-  ["world: NOVA", () => page.keyboard.press("KeyN")],
-  ["world: help", () => page.getByRole("button", { name: "Controls help" }).click()],
+  ["world: help", () => page.getByRole("button", { name: /Controls and settings/ }).click()],
 ]) {
   await open();
   await page.waitForTimeout(300);

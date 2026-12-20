@@ -45,11 +45,6 @@ for (let i = 0; i < 120; i++) {
 await page.getByRole("button", { name: /Explore as Human/ }).click();
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${out}/e_play.png` });
-await page.getByRole("button", { name: /Music/ }).first().click();
-await page.waitForTimeout(4000);
-await page.screenshot({ path: `${out}/e_music.png` });
-console.log("iframe:", await page.locator("iframe[title='Spotify player']").getAttribute("src"));
-await page.getByRole("button", { name: /Hide the music player/ }).click();
 await page.keyboard.press("KeyM");
 await page.waitForTimeout(1000);
 await page.screenshot({ path: `${out}/e_map.png` });

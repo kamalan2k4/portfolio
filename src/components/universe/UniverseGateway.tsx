@@ -178,8 +178,9 @@ export function UniverseGateway() {
     ) : null;
 
   return (
-    <main id="main" className="fixed inset-0 overflow-hidden bg-[#04020b] text-white">
-      <CosmosCanvas warp={warp} still={reduced} />
+    <main id="main" className={`fixed inset-0 overflow-hidden bg-[#04020b] text-white ${open ? "invisible" : ""}`}>
+      {/* Paused (and the page hidden) while the game is open on top: nobody can see it. */}
+      <CosmosCanvas warp={warp} still={reduced} paused={open} />
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,0.75)_100%)]" />
 
       {/* Top bar: who this is, and the quick shortcuts. */}

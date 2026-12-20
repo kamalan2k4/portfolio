@@ -1,5 +1,48 @@
 # Performance: budgets, measurements, method
 
+## Current measurements (2026-12-20, the city game)
+
+Production build, Windows 11 laptop with integrated AMD Radeon graphics, Chrome with the real GPU
+(Playwright `channel: "chrome"`). Game numbers come from a profiler that counts frames, WebGL draw
+calls and live GPU objects, plus Chrome's own main-thread and heap metrics. Lab data only; there is
+no physical-phone measurement.
+
+| Scenario | Frame rate | Main thread busy | Notes |
+|---|---|---|---|
+| Home page, intro finished | ~51 fps (2D canvas) | 32% → **18%** | per-particle colour strings removed |
+| Game, walking / sprinting | 48–59 fps | 70–79% → **41–55%** | home animation no longer runs underneath |
+| Game, Spider-Man swinging | 58 fps | 69% → **37%** | |
+| Game, Iron Man flying | 51 fps | 74% → **43%** | |
+| Map / panel open over the game | 60 fps UI | 68% → **19%** | game rendering pauses under panels |
+| 80 s soak (idle + play) | 60 fps | ~33% | JS heap flat at 21 MB; GPU objects flat (no leaks) |
+| After leaving the game | — | 26% (home animation) | game canvas and its GPU context released |
+
+Downloads: home page 0.23 MB; entering the game about 4 MB (hero models), loaded only on demand.
+
+Lighthouse (live site, repeated runs): desktop 97–100 on every page; mobile 90–99 (one back-to-back
+batch dipped to 85–88 on two pages; repeat runs gave 95–99, so that was machine noise).
+
+Reliability checks: no console errors through a full play session; the no-WebGL fallback shows a
+message and a link to the text pages; the phone (touch) game and saved settings work; 52 links, 0
+broken. Blog posts and LeetCode stats come from live sources; if either is down the pages hide the
+numbers instead of showing stale ones. Sound is muted by default and creates no audio context until
+the visitor turns it on.
+
+What changed in this pass:
+- The home page's star canvas kept animating behind the game; it now pauses (and the page hides)
+  while the game is open.
+- The star canvas no longer builds ~1,300 colour strings a frame: particles are grouped by colour,
+  and brightness is a plain `globalAlpha`.
+- The game stops re-rendering while the map, a panel or the help sheet is open (input is already
+  on hold then); engine and wind loops are silenced instead of droning.
+- The audio context is created only when sound is turned on, and suspended when muted.
+
+---
+
+## Historical: the eco-park world (2026-10-23)
+
+The sections below describe the earlier eco-park world and are kept for reference.
+
 All numbers come from **production builds** (`npm run build && npm start`), measured on 2026-10-23.
 Lab data only: there is no field (RUM) data until the site is deployed and receives traffic.
 

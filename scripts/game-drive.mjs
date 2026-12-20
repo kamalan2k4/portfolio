@@ -1,4 +1,4 @@
-// Dev-only: fast travel, district panel, NOVA travel, and driving in hero mode.
+// Dev-only: fast travel, district panel and driving in hero mode.
 import { chromium } from "@playwright/test";
 import { enterToSelect } from "./lib/enter.mjs";
 const [base, out] = process.argv.slice(2);
@@ -21,16 +21,6 @@ await page.keyboard.press("KeyE");
 await page.waitForTimeout(500);
 console.log("panel:", await page.locator("dialog[open] #district-title").textContent());
 await page.screenshot({ path: `${out}/drive_panel.png` });
-await page.keyboard.press("Escape");
-await page.waitForTimeout(300);
-// NOVA travel.
-await page.keyboard.press("KeyN");
-await page.getByLabel("Ask NOVA a question").fill("how do I contact him?");
-await page.keyboard.press("Enter");
-await page.waitForTimeout(700);
-await page.locator("dialog[open]").getByRole("button", { name: "Take me there" }).click();
-await page.waitForTimeout(900);
-console.log("after NOVA travel:", JSON.stringify(await rt()), "| panel:", await page.locator("dialog[open] #district-title").textContent().catch(() => "none"));
 await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
 // Drive.

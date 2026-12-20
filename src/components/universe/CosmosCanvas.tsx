@@ -6,9 +6,14 @@ import { type RefObject, useEffect, useRef } from "react";
  * The gateway's sky, in plain 2D canvas so the landing page stays light: a slowly turning
  * nebula, three layers of parallax stars, and a spiral of energy around the centre.
  * `warp` (0..1, a ref so it never re-renders) pulls everything into a hyperspace rush.
+ * `paused` stops the animation entirely (the game is open on top, so nobody can see it).
+ *
+ * Cost per frame is kept low: no colour strings are built per particle. Stars are sorted into
+ * colour buckets once, so fillStyle changes a few dozen times a frame instead of ~1,300, and
+ * each particle's brightness is a plain globalAlpha number.
  */
 
-type Star = { a: number; r: number; z: number; tw: number; hue: number };
+type Star = { a: number; r: number; z: number; tw: number; hue: number; fill: string };
 type Mote = { a: number; r: number; arm: number; size: number };
 
 const HUES = [42, 190, 265, 325]; // gold, cyan, violet, magenta
@@ -38,8 +43,23 @@ function nebula(size: number) {
   return c;
 }
 
-export function CosmosCanvas({ warp, still }: { warp: RefObject<number>; still: boolean }) {
+/** Star lightness (70–95 %) in a few steps: invisible banding, and a handful of fill colours. */
+const LIGHT_STEPS = 6;
+const starFill = (hue: number, z: number) => {
+  const step = Math.round(((z - 0.25) / 0.75) * (LIGHT_STEPS - 1));
+  return `hsl(${hue}, 70%, ${Math.round(70 + (0.25 + (step / (LIGHT_STEPS - 1)) * 0.75) * 25)}%)`;
+};
+const MOTE_FILL: Record<number, string> = { 42: "hsl(42, 95%, 68%)", 325: "hsl(325, 95%, 68%)", 265: "hsl(265, 95%, 68%)", 190: "hsl(190, 95%, 68%)" };
+
+export function CosmosCanvas({ warp, still, paused = false }: { warp: RefObject<number>; still: boolean; paused?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const pausedRef = useRef(paused);
+  const control = useRef<{ resume: () => void; stop: () => void } | null>(null);
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (paused) control.current?.stop();
+    else control.current?.resume();
+  }, [paused]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -47,12 +67,20 @@ export function CosmosCanvas({ warp, still }: { warp: RefObject<number>; still: 
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
     const neb = nebula(768);
-    const stars: Star[] = Array.from({ length: 520 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.sqrt(Math.random()), z: 0.25 + Math.random() * 0.75, tw: Math.random() * 6.28, hue: HUES[Math.floor(Math.random() * 4)] }));
+    const stars: Star[] = Array.from({ length: 520 }, () => {
+      const z = 0.25 + Math.random() * 0.75;
+      const hue = HUES[Math.floor(Math.random() * 4)];
+      return { a: Math.random() * Math.PI * 2, r: Math.sqrt(Math.random()), z, tw: Math.random() * 6.28, hue, fill: starFill(hue, z) };
+    });
+    // Grouped by colour, so the fill colour changes only between groups.
+    stars.sort((p, q) => (p.fill < q.fill ? -1 : p.fill > q.fill ? 1 : 0));
     const motes: Mote[] = Array.from({ length: 760 }, () => {
       const r = 0.04 + Math.pow(Math.random(), 0.7) * 0.5;
       const arm = Math.floor(Math.random() * 3);
       return { r, arm, a: (arm * Math.PI * 2) / 3 + Math.log(r) * 2.4 + (Math.random() - 0.5) * 0.7, size: 0.6 + Math.random() * 1.6 };
     });
+    // Grouped by colour band (which follows the radius), for the same reason as the stars.
+    motes.sort((p, q) => p.r - q.r);
     let w = 0;
     let h = 0;
     let dpr = 1;
@@ -104,6 +132,7 @@ export function CosmosCanvas({ warp, still }: { warp: RefObject<number>; still: 
       ctx!.globalCompositeOperation = "lighter";
 
       // Stars: drift in idle, stream outward as streaks in the warp.
+      let fill = "";
       for (const s of stars) {
         const prevR = s.r;
         s.a += dt * 0.004 * s.z;
@@ -119,8 +148,8 @@ export function CosmosCanvas({ warp, still }: { warp: RefObject<number>; still: 
         const x = cx + Math.cos(s.a) * s.r * R - px;
         const y = cy + Math.sin(s.a) * s.r * R - py;
         const tw = 0.55 + 0.45 * Math.sin(time * (1.5 + s.z * 2) + s.tw);
-        const light = 70 + s.z * 25;
         if (wv > 0.05) {
+          const light = 70 + s.z * 25;
           const x0 = cx + Math.cos(s.a) * prevR * R * (1 - wv * 0.15) - px;
           const y0 = cy + Math.sin(s.a) * prevR * R * (1 - wv * 0.15) - py;
           ctx!.strokeStyle = `hsla(${s.hue}, 90%, ${light}%, ${0.4 + wv * 0.6})`;
@@ -130,11 +159,13 @@ export function CosmosCanvas({ warp, still }: { warp: RefObject<number>; still: 
           ctx!.lineTo(x, y);
           ctx!.stroke();
         } else {
-          ctx!.fillStyle = `hsla(${s.hue}, 70%, ${light}%, ${tw * s.z})`;
+          if (s.fill !== fill) ctx!.fillStyle = fill = s.fill;
+          ctx!.globalAlpha = tw * s.z;
           const sz = s.z * 1.7;
           ctx!.fillRect(x, y, sz, sz);
         }
       }
+      ctx!.globalAlpha = 1;
 
       // The energy spiral around the centre.
       const scale = Math.min(w, h) * 0.95 * (1 + wv * 0.8);
@@ -147,9 +178,11 @@ export function CosmosCanvas({ warp, still }: { warp: RefObject<number>; still: 
         const x = cx + Math.cos(m.a) * m.r * scale - mouse.x * 6;
         const y = cy + Math.sin(m.a) * m.r * scale * 0.62 - mouse.y * 6;
         const hue = m.r < 0.15 ? 42 : m.r < 0.28 ? 325 : m.r < 0.4 ? 265 : 190;
-        ctx!.fillStyle = `hsla(${hue}, 95%, 68%, ${(0.18 + wv * 0.5) * (1 - m.r * 1.2)})`;
+        if (MOTE_FILL[hue] !== fill) ctx!.fillStyle = fill = MOTE_FILL[hue];
+        ctx!.globalAlpha = Math.max(0, (0.18 + wv * 0.5) * (1 - m.r * 1.2));
         ctx!.fillRect(x, y, m.size, m.size);
       }
+      ctx!.globalAlpha = 1;
 
       // Core glow.
       const core = Math.min(w, h) * (0.18 + wv * 0.9);
@@ -169,18 +202,21 @@ export function CosmosCanvas({ warp, still }: { warp: RefObject<number>; still: 
       draw(dt);
       raf = requestAnimationFrame(loop);
     };
-    const onVis = () => {
+    const resume = () => {
       cancelAnimationFrame(raf);
-      if (!document.hidden && !still) {
+      if (!document.hidden && !still && !pausedRef.current) {
         last = performance.now();
         raf = requestAnimationFrame(loop);
       }
     };
+    const onVis = resume;
+    control.current = { resume, stop: () => cancelAnimationFrame(raf) };
     if (still) draw(0.016);
-    else raf = requestAnimationFrame(loop);
+    else resume();
     document.addEventListener("visibilitychange", onVis);
     return () => {
       cancelAnimationFrame(raf);
+      control.current = null;
       ro.disconnect();
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("visibilitychange", onVis);
