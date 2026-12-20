@@ -7,8 +7,6 @@ export { leetCodeDetail, leetCodeTitle } from "./leetcode-format";
 
 const USERNAME = "Tzjc9aKApH";
 
-/** Last known numbers (13 Dec 2026), shown only if LeetCode can't be reached. */
-const FALLBACK: LeetCodeStats = { solved: 475, easy: 148, medium: 269, hard: 58, badge: "500 Days Badge" };
 
 type GqlResponse = {
   data?: {
@@ -28,8 +26,12 @@ function topDaysBadge(badges: { displayName: string }[] = []) {
   return days[0]?.[0] ?? null;
 }
 
-/** Solved counts straight from LeetCode's public profile data, refreshed hourly. */
-export async function getLeetCodeStats(): Promise<LeetCodeStats> {
+/**
+ * Solved counts straight from LeetCode's public profile data, refreshed hourly. There are no
+ * stored numbers: if LeetCode can't be reached this returns null (retried in a few minutes)
+ * and the pages show the achievement without numbers.
+ */
+export async function getLeetCodeStats(): Promise<LeetCodeStats | null> {
   "use cache";
   try {
     const res = await fetch("https://leetcode.com/graphql", {
@@ -45,9 +47,9 @@ export async function getLeetCodeStats(): Promise<LeetCodeStats> {
     const counts = Object.fromEntries((user?.submitStatsGlobal?.acSubmissionNum ?? []).map((c) => [c.difficulty, c.count]));
     if (typeof counts.All !== "number" || counts.All <= 0) throw new Error("no stats");
     cacheLife("hours");
-    return { solved: counts.All, easy: counts.Easy ?? 0, medium: counts.Medium ?? 0, hard: counts.Hard ?? 0, badge: topDaysBadge(user?.badges) ?? FALLBACK.badge };
+    return { solved: counts.All, easy: counts.Easy ?? 0, medium: counts.Medium ?? 0, hard: counts.Hard ?? 0, badge: topDaysBadge(user?.badges) };
   } catch {
     cacheLife("minutes");
-    return FALLBACK;
+    return null;
   }
 }

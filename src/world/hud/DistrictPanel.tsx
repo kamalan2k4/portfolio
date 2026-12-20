@@ -315,7 +315,7 @@ function LeetCodeLine() {
     let live = true;
     fetch("/api/leetcode")
       .then((r) => (r.ok ? r.json() : null))
-      .then((b: LeetCodeStats | null) => live && b && setLc(b))
+      .then((b: (LeetCodeStats & { source: string | null }) | null) => live && b?.source && setLc(b))
       .catch(() => {});
     return () => {
       live = false;
